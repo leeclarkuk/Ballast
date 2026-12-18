@@ -239,3 +239,12 @@ pipeline definition.
   recorded or scripted behaviour. For gates that must rest on real behaviour,
   import telemetry and use a policy with `evidence.allowSimulated: false`
   (`examples/policies/observed-evidence.yaml`).
+
+## Ballast's own pull requests
+
+This repository gates its own pull requests with
+[`.github/workflows/pull-request.yml`](../.github/workflows/pull-request.yml):
+it records the example agent's baseline and corrected candidate, runs the
+action on them, posts the Markdown report as a sticky pull-request comment,
+uploads SARIF to code scanning and keeps the HTML report as an artefact. It is
+a working example of everything above in a real pull request.

@@ -1,0 +1,100 @@
+# Ballast gates its own pull requests.
+#
+# Every pull request records the example incident-investigation agent's
+# baseline and its corrected candidate from their scenario files, then runs
+# this repository's own action on them, as a consuming project would:
+#
+#   * the Markdown report goes to the job summary and to a sticky comment on
+#     the pull request, updated in place on each push;
+#   * the SARIF report goes to GitHub code scanning;
+#   * the HTML report is kept as a workflow artefact.
+#
+# A pull request that makes the corrected candidate fail its policy, or that
+# breaks recording, checking or reporting, fails this check.
+#
+# Pull requests from forks get a read-only token, so they skip the comment and
+# the SARIF upload but still run the check.
+name: Pull request gate
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: Ballast check of the example agent
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # the sticky comment
+      security-events: write # the SARIF upload
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      # Build once and put ballast on PATH, so the action uses this build.
+      - name: Build ballast
+        run: |
+          cargo build --release --locked -p ballast-cli
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
+
+      - name: Record the baseline and the candidate
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/traces"
+          ballast record --scenario examples/incident-investigation/baseline.yaml \
+            --output "$RUNNER_TEMP/traces/baseline.json" \
+            --label "commit=$GITHUB_SHA"
+          ballast record --scenario examples/incident-investigation/candidate-fixed.yaml \
+            --output "$RUNNER_TEMP/traces/candidate.json" \
+            --label "commit=$GITHUB_SHA"
+
+      - name: Check with Ballast
+        id: ballast
+        uses: ./
+        continue-on-error: true # report first; the last step fails the job
+        with:
+          baseline: ${{ runner.temp }}/traces/baseline.json
+          candidate: ${{ runner.temp }}/traces/candidate.json
+          policy: examples/incident-investigation/ballast.yaml
+          html-report: ballast-report.html
+          cache: "false" # ballast is already on PATH
+
+      - name: Comment on the pull request
+        if: always() && github.event.pull_request.head.repo.full_name == github.repository && steps.ballast.outputs.markdown-path != ''
+        uses: marocchino/sticky-pull-request-comment@773744901bac0e8cbb5a0dc842800d45e9b2b405 # v2.9.4
+        with:
+          header: ballast
+          path: ${{ steps.ballast.outputs.markdown-path }}
+
+      - name: Upload SARIF to code scanning
+        if: always() && github.event.pull_request.head.repo.full_name == github.repository && steps.ballast.outputs.sarif-path != ''
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3.39.7
+        with:
+          sarif_file: ${{ steps.ballast.outputs.sarif-path }}
+          category: ballast
+
+      - name: Keep the HTML report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ballast-report
+          path: ballast-report.html
+          if-no-files-found: warn
+
+      - name: Fail unless the check passed
+        env:
+          DECISION: ${{ steps.ballast.outputs.decision }}
+          EXIT_CODE: ${{ steps.ballast.outputs.exit-code }}
+        run: |
+          echo "Ballast decision: $DECISION (exit $EXIT_CODE)"
+          [ "$EXIT_CODE" = 0 ]
