@@ -61,13 +61,13 @@ permissions:
   security-events: write   # only for the SARIF upload below
 
 steps:
-  - uses: actions/checkout@v4
-  - uses: leeclarkuk/Ballast@v1
+  - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+  - uses: leeclarkuk/Ballast@22e021ebf663306f9d5a52ab77db1c8f2fc05c7a # v0.1.0
     with:
       baseline: traces/baseline.json
       candidate: traces/candidate.json
       policy: ballast.yaml
-  - uses: github/codeql-action/upload-sarif@v3
+  - uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3.39.7
     if: always()
     with:
       sarif_file: ballast.sarif
@@ -228,7 +228,8 @@ pipeline definition.
   to the job that needs it. The action itself needs neither.
 - **Pin third-party actions to full commit SHAs**, not tags, and keep them
   current with Dependabot or Renovate. Tags can be moved; SHAs cannot. The
-  workflows in this repository use major tags for readability and say so.
+  workflows and examples in this repository pin every action this way, with
+  the version in a comment.
 - **Pull requests from forks** receive a read-only token and no secrets. Skip
   the SARIF upload and the PR comment for them, as the example does. Do not use
   `pull_request_target` to work around this while checking out untrusted code.

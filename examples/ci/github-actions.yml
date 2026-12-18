@@ -26,14 +26,16 @@ jobs:
       security-events: write   # optional: upload-sarif (code scanning)
       pull-requests: write     # optional: the sticky comment below
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # The action can build ballast itself, but recording traces needs the
       # binary first. Installing it here puts it on PATH; the action then
       # detects it and skips its own build.
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
       - name: Install ballast
-        run: cargo install --locked --git https://github.com/leeclarkuk/Ballast --branch main ballast-cli  # pin to a release tag once one is published
+        run: cargo install --locked --git https://github.com/leeclarkuk/Ballast --tag v0.1.0 ballast-cli
 
       # Evidence. Here the traces are simulated from scenario files kept in the
       # repository: one for the agent as it is on main, one for this branch.
@@ -53,7 +55,7 @@ jobs:
       # but only after every report has been written.
       - name: Ballast check
         id: ballast
-        uses: leeclarkuk/Ballast@v1
+        uses: leeclarkuk/Ballast@22e021ebf663306f9d5a52ab77db1c8f2fc05c7a # v0.1.0
         with:
           baseline: traces/baseline.json
           candidate: traces/candidate.json
@@ -71,14 +73,14 @@ jobs:
       # this step is skipped for them.
       - name: Upload SARIF
         if: always() && hashFiles('ballast.sarif') != '' && github.event.pull_request.head.repo.full_name == github.repository
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3.39.7
         with:
           sarif_file: ballast.sarif
           category: ballast
 
       - name: Upload the HTML report
         if: always() && hashFiles('ballast-report.html') != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ballast-report
           path: ballast-report.html
@@ -88,7 +90,7 @@ jobs:
       # Skipped for forks, whose token cannot write comments.
       - name: Comment on the pull request
         if: always() && hashFiles('ballast-report.md') != '' && github.event.pull_request.head.repo.full_name == github.repository
-        uses: marocchino/sticky-pull-request-comment@v2
+        uses: marocchino/sticky-pull-request-comment@773744901bac0e8cbb5a0dc842800d45e9b2b405 # v2.9.4
         with:
           header: ballast
           path: ballast-report.md
