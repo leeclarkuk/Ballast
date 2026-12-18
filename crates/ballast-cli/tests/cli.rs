@@ -520,7 +520,10 @@ fn exit_2_for_malformed_yaml() {
 #[test]
 fn exit_2_for_a_scenario_with_an_unknown_field() {
     let d = workdir();
-    let text = std::fs::read_to_string(example("baseline.yaml")).unwrap();
+    // Normalise line endings so the edit applies however the file was checked out.
+    let text = std::fs::read_to_string(example("baseline.yaml"))
+        .unwrap()
+        .replace("\r\n", "\n");
     let bad = text.replace("execution:\n", "execution:\n  turbo: true\n");
     assert_ne!(text, bad);
     write(d.path(), "bad.yaml", &bad);

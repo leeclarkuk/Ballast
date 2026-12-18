@@ -1,0 +1,7 @@
+# Check out text files with LF line endings on every platform, so the
+# example files embedded in the binary, snapshots and committed schemas are
+# byte-for-byte identical everywhere.
+* text=auto eol=lf
+
+*.png binary
+*.gif binary
