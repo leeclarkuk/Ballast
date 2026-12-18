@@ -248,3 +248,9 @@ it records the example agent's baseline and corrected candidate, runs the
 action on them, posts the Markdown report as a sticky pull-request comment,
 uploads SARIF to code scanning and keeps the HTML report as an artefact. It is
 a working example of everything above in a real pull request.
+
+## How the examples are verified
+
+- **GitHub Actions:** the action runs in this repository's CI self-test, and was exercised in a real pull request, passing and failing, with the sticky comment, SARIF upload and HTML artefact.
+- **GitLab CI:** the job scripts in [`examples/ci/gitlab-ci.yml`](../examples/ci/gitlab-ci.yml) were run in order in a fresh `ballast init` project. The check exits 1 on the regressed starter candidate and writes every declared artefact, including the JUnit report. GitLab's own handling of `needs` and `artifacts:reports` has not been exercised, because the example has not run on GitLab.
+- **Generic and gate scripts:** run locally against the demo traces, passing and failing.

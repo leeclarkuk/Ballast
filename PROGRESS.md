@@ -35,20 +35,19 @@ All done. At the time of writing `cargo test --workspace` passes (480 tests) and
 | Architecture overview and nine ADRs | Done | |
 | Contributing, security, conduct, changelog | Done | |
 | Competitive landscape | Done | [docs/landscape.md](docs/landscape.md) |
-| CI workflows (build and test matrix, MSRV, lint, audit, schema drift) | In progress | Files exist in `.github/workflows/`. Not yet seen running on the hosted service |
-| GitHub Action and CI guide | In progress | `action.yml` and [docs/ci.md](docs/ci.md) exist. Not yet exercised in a real pull request |
-| Example policies and CI examples | In progress | In `examples/policies/` and `examples/ci/` |
+| CI workflows (build and test matrix, MSRV, lint, audit, schema drift) | Done | Green on GitHub for Linux x86_64 and arm64, macOS x86_64 and arm64, and Windows; every action pinned to a commit SHA |
+| GitHub Action and CI guide | Done | [`action.yml`](action.yml) and [docs/ci.md](docs/ci.md); exercised by the CI self-test and in [pull request #1](https://github.com/leeclarkuk/Ballast/pull/1), passing and failing, with the sticky comment, SARIF in code scanning and the HTML artefact |
+| Pull-request gate for this repository | Done | [`.github/workflows/pull-request.yml`](.github/workflows/pull-request.yml) runs Ballast's own action on every pull request; added and proven in [pull request #1](https://github.com/leeclarkuk/Ballast/pull/1) |
+| Example policies and CI examples | Done | Every example policy validates and is run against the demo traces; the generic and gate scripts were run locally |
 | Benchmarks | Done | Sources in `benchmarks/`; measured results and methodology in [benchmarks/RESULTS.md](benchmarks/RESULTS.md) |
 | Makefile | Done | Thin wrappers over cargo |
-| Formatting clean | Not done | `cargo fmt --check` reports differences in several files; the CI lint job would fail |
-| Input limit hints | Done | Every limit error names a real option; scenarios are bounded before simulation (`--max-total-events`) |
-| OpenTelemetry span limit option | Not done | The limit (100,000) has no command-line option |
-| Total cap on simulated scenario output | Not done | Runs and events per run are capped, but not their product |
-| Run by hand on Windows | Not done | The CI matrix includes Windows |
-| Check adapters against real upstream output | Not done | Only synthetic fixtures so far |
-| Confirm the cached-token assumption in the OTel importer | Not done | [docs/integrations.md](docs/integrations.md#the-cached-token-assumption) |
-| Published binaries and crates | Not done | `publish = false`; release workflow exists but has not run |
-| Outside review of the documentation and policy defaults | Not done | |
+| Formatting clean | Done | `cargo fmt --all --check` passes, and CI enforces it |
+| Input limits | Done | Every limit error names a real option; `--max-spans` and `--max-total-events` added; scenarios are bounded before simulation |
+| Windows | Done | The test suite and an end-to-end PowerShell session of the README workflow (paths with spaces, every exit status checked) run on a Windows runner in CI. Not yet tried interactively on a Windows desktop |
+| Adapters against real upstream output | Done | Real Plimsoll, Bonded and Lift output and spans from the real OpenTelemetry OpenAI instrumentation, with provenance, in [fixtures/integrations/upstream/](fixtures/integrations/upstream/README.md) |
+| Cached-token handling in the OTel importer | Done | Confirmed against the specification and real instrumentation output; see [docs/integrations.md](docs/integrations.md#cached-tokens) |
+| Published binaries | Done | [v0.1.0](https://github.com/leeclarkuk/Ballast/releases/tag/v0.1.0): five platforms with SHA-256 checksums. Not published to crates.io (`publish = false`) |
+| Outside review of the documentation and policy defaults | In progress | |
 
 ## Phase 3: knowing more
 

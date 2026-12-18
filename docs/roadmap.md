@@ -19,24 +19,24 @@ Everything below exists and is covered by tests (480 passing at the time of writ
 - Adapters for Plimsoll, Bonded, Lift and OpenTelemetry GenAI spans.
 - The command-line interface (eleven commands), the offline demo, and JSON Schemas for every document.
 
-## Phase 2: usable by others (partly done)
+## Phase 2: usable by others
 
 | Item | State |
 |---|---|
-| README, quickstart, trace, policy, pricing, replay, integration, report, limitation and architecture documents | Written. They are checked against the binary, but have had no outside review |
+| README, quickstart, trace, policy, pricing, replay, integration, report, limitation and architecture documents | Written and checked against the binary |
 | Architecture decision records | Written (0001 to 0009) |
 | Competitive landscape | Written ([landscape.md](landscape.md)) |
-| Continuous integration: build and test matrix, MSRV, lint, dependency audit | Workflow files exist in `.github/workflows/`. Not yet seen running on the hosted service |
-| The GitHub Action and CI guide | `action.yml` and [ci.md](ci.md) exist. Not yet exercised in a real pull request |
-| Example policies and CI examples | Policies are in `examples/policies/` and CI examples in `examples/ci/` (GitHub Actions, GitLab CI, a generic script and a deployment-gate script). The CI examples have not been run on a hosted service |
+| Continuous integration: build and test matrix, MSRV, lint, dependency audit, schema drift | Done. Green on GitHub for Linux, macOS and Windows on x86_64 and arm64 (Windows on x86_64 only); actions pinned to commit SHAs |
+| The GitHub Action and CI guide | Done. [`action.yml`](../action.yml) and [ci.md](ci.md), exercised by the CI self-test and in a real pull request (passing and failing, with the sticky comment, SARIF and HTML artefact) |
+| Example policies and CI examples | Done. Every policy validates and runs against the demo traces; the generic and deployment-gate scripts run locally, and the GitLab example's job scripts run in order in a fresh `ballast init` project, producing every artefact it declares. The GitLab example has not run on GitLab itself, so `needs` and the report upload are untested there |
 | Benchmarks | Done. Sources in `benchmarks/`; measured results and methodology in [benchmarks/RESULTS.md](../benchmarks/RESULTS.md) |
-| Formatting clean | **Not done.** `cargo fmt --check` reports differences in several files, including `ballast-core/src/error.rs` and `ballast-diff/src/lib.rs`, and the CI lint job would fail |
-| Verification on Windows | **Not done.** The CI matrix covers Windows, but it has not been run by hand |
+| Formatting clean | Done, and enforced in CI |
+| Verification on Windows | Done. The test suite and an end-to-end PowerShell session of the README workflow run on a Windows runner |
 | Verification against real upstream output | Done. Tests run on real Plimsoll, Bonded and Lift output and on spans from the real OpenTelemetry OpenAI instrumentation ([fixtures](../fixtures/integrations/upstream/README.md)) |
 | Confirming the cached-token handling in the OTel importer | Done. Confirmed against the specification and real instrumentation output; see [integrations.md](integrations.md#cached-tokens) |
-| A command-line option for the JSON Lines record limit and the OTel span limit | **Not done.** Error hints mention an option that does not exist |
-| Published binaries and crates | **Not done.** The workspace is `publish = false`, and a release workflow exists but has not run |
-| Outside review of the policy defaults | **Not done** |
+| Limit options | Done. `--max-spans` and `--max-total-events` added; every limit error names a real option |
+| Published binaries | Done. [v0.1.0](https://github.com/leeclarkuk/Ballast/releases/tag/v0.1.0) for five platforms. Not published to crates.io |
+| Outside review of the documentation and policy defaults | In progress |
 
 ## Phase 3: knowing more (not started)
 
