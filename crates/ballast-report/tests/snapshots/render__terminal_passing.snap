@@ -1,0 +1,30 @@
+---
+source: crates/ballast-report/tests/render.rs
+assertion_line: 32
+expression: "check(&passing(), Format::Terminal, &plain())"
+---
+
+  BALLAST  ·  Production incident investigation
+
+                         Baseline  Candidate
+  Agent version          1.0.0     1.0.1
+  Task completed         Yes       Yes
+  Tool calls             4         4
+  External destinations  1         1
+  Resource mutations     0         0
+  Estimated cost         £0.18     £0.18
+  Tokens                 1,200     1,200
+  Latency                2.4 s     2.4 s
+
+  No findings; 1 policy checked.
+
+  DEPLOYMENT ALLOWED
+
+  Both agents completed their task.
+  The candidate met every operational policy.
+
+  Evidence: simulated (no real model or tool was called). Add --verbose for evidence and
+  remediation.
+
+  Caveats
+    · Both traces are simulated.

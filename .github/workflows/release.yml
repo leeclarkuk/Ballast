@@ -1,0 +1,158 @@
+# Release pipeline for Ballast. Not run until a tag is pushed.
+#
+# Trigger: pushing a tag that starts with `v`, for example `v0.1.0`.
+#
+# What it does:
+#   1. Checks that the tag matches the version in Cargo.toml.
+#   2. Builds `ballast` in release mode for five targets (below).
+#   3. Packs each binary with the licence into an archive and writes a
+#      SHA-256 checksum next to it. Every archive is kept as a workflow artifact.
+#   4. Creates a DRAFT GitHub release with every archive and a combined
+#      SHA256SUMS file. Nothing is published until a maintainer reviews the
+#      draft and presses the button.
+#
+# Targets:
+#   x86_64-unknown-linux-musl   statically linked, runs on any Linux
+#   aarch64-unknown-linux-musl  likewise, built natively on an arm64 runner
+#   x86_64-apple-darwin         Intel Macs
+#   aarch64-apple-darwin        Apple silicon
+#   x86_64-pc-windows-msvc      Windows (zip archive)
+#
+# Supply-chain note: actions are pinned by major tag for readability. Pin them
+# to full commit SHAs before the first real release (see ci.yml).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+# Least privilege by default. Only the final job is granted `contents: write`.
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verify-tag:
+    name: Verify the tag matches Cargo.toml
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare versions
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          cargo_version=$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' Cargo.toml | head -n 1)
+          if [ "v$cargo_version" != "$TAG" ]; then
+            echo "::error::Tag $TAG does not match the workspace version $cargo_version in Cargo.toml"
+            exit 1
+          fi
+
+  build:
+    name: Build ${{ matrix.target }}
+    needs: verify-tag
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-musl,  os: ubuntu-latest,    musl: true }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm, musl: true }
+          # macos-13 was retired by GitHub; macos-15-intel is its successor.
+          - { target: x86_64-apple-darwin,        os: macos-15-intel }
+          - { target: aarch64-apple-darwin,       os: macos-latest }
+          - { target: x86_64-pc-windows-msvc,     os: windows-latest }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+      # musl-gcc is needed by any dependency that compiles C code.
+      - name: Install the musl toolchain
+        if: matrix.musl
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
+      - name: Build
+        run: cargo build --release --locked -p ballast-cli --target ${{ matrix.target }}
+      - name: Package and checksum
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -eu
+          name="ballast-$TAG-$TARGET"
+          mkdir -p "dist/$name"
+          case "$TARGET" in
+            *windows*) exe=ballast.exe ;;
+            *)         exe=ballast ;;
+          esac
+          cp "target/$TARGET/release/$exe" "dist/$name/"
+          cp LICENSE "dist/$name/"
+          cd dist
+          if [ "$exe" = ballast.exe ]; then
+            7z a -tzip "$name.zip" "$name" >/dev/null
+            archive="$name.zip"
+          else
+            tar -czf "$name.tar.gz" "$name"
+            archive="$name.tar.gz"
+          fi
+          if command -v sha256sum >/dev/null 2>&1; then
+            sha256sum "$archive" > "$archive.sha256"
+          else
+            shasum -a 256 "$archive" > "$archive.sha256"
+          fi
+          cat "$archive.sha256"
+          # Keep only the archive and its checksum in dist/.
+          rm -r "$name"
+      # A binary that cannot run is not a release. This runs it where we built it.
+      - name: Smoke test the binary
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          exe="target/$TARGET/release/ballast"
+          [ -f "$exe" ] || exe="$exe.exe"
+          "$exe" --version
+          "$exe" demo --no-color >/dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ballast-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  draft-release:
+    name: Draft the GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the release and attach assets; nothing else
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: ballast-*
+          merge-multiple: true
+      - name: Combine the checksums
+        working-directory: dist
+        run: |
+          set -eu
+          cat ./*.sha256 | sort -k2 > SHA256SUMS
+          cat SHA256SUMS
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          gh release create "$TAG" dist/* \
+            --repo "$REPO" \
+            --draft \
+            --verify-tag \
+            --title "Ballast $TAG" \
+            --notes "Draft release for $TAG. Verify downloads with: sha256sum --check SHA256SUMS"

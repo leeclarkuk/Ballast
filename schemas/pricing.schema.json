@@ -1,0 +1,277 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Catalogue",
+  "description": "A pricing catalogue document.",
+  "type": "object",
+  "properties": {
+    "apiVersion": {
+      "description": "Always `ballast.dev/v1alpha1`.",
+      "type": "string"
+    },
+    "kind": {
+      "description": "Always `PricingCatalogue`.",
+      "type": "string"
+    },
+    "metadata": {
+      "$ref": "#/$defs/CatalogueMetadata"
+    },
+    "currency": {
+      "description": "ISO 4217 code. Every price in the catalogue is in this currency.",
+      "type": "string"
+    },
+    "models": {
+      "description": "Language model prices per million tokens.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ModelPrice"
+      }
+    },
+    "embeddings": {
+      "description": "Embedding model prices per million tokens.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/EmbeddingPrice"
+      }
+    },
+    "tools": {
+      "description": "Tool prices per call. A tool named `*` is an explicit default.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ToolPrice"
+      }
+    },
+    "compute": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ComputePrice"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "databaseQueries": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DatabaseQueryPrice"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "storageOperations": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/StorageOperationPrice"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "networkTransfer": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/NetworkTransferPrice"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "currency"
+  ],
+  "$defs": {
+    "CatalogueMetadata": {
+      "description": "Where a catalogue came from.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "source": {
+          "description": "Where the prices came from.",
+          "type": "string"
+        },
+        "synthetic": {
+          "description": "Whether the prices are invented for demonstration.",
+          "type": "boolean"
+        },
+        "effectiveDate": {
+          "description": "When the prices took effect, such as `2026-12-01`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version",
+        "source",
+        "synthetic"
+      ]
+    },
+    "ModelPrice": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "inputPerMillion": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        },
+        "outputPerMillion": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        },
+        "cachedInputPerMillion": {
+          "description": "When absent, cached input tokens are reported as unpriced.",
+          "type": [
+            "string",
+            "number",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "model",
+        "inputPerMillion",
+        "outputPerMillion"
+      ]
+    },
+    "EmbeddingPrice": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "perMillion": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "model",
+        "perMillion"
+      ]
+    },
+    "ToolPrice": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "perCall": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "perCall"
+      ]
+    },
+    "ComputePrice": {
+      "type": "object",
+      "properties": {
+        "perVcpuSecond": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "perVcpuSecond"
+      ]
+    },
+    "DatabaseQueryPrice": {
+      "type": "object",
+      "properties": {
+        "perQuery": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "perQuery"
+      ]
+    },
+    "StorageOperationPrice": {
+      "type": "object",
+      "properties": {
+        "perThousandRequests": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "perThousandRequests"
+      ]
+    },
+    "NetworkTransferPrice": {
+      "type": "object",
+      "properties": {
+        "perGigabyte": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "perGigabyte"
+      ]
+    }
+  },
+  "$comment": "Ballast ballast.dev/v1alpha1 pricing.schema.json, generated by `ballast schema` from ballast 0.1.0."
+}

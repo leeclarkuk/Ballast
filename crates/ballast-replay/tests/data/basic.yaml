@@ -1,0 +1,128 @@
+apiVersion: ballast.dev/v1alpha1
+kind: Scenario
+metadata:
+  name: incident-investigation
+  title: Production incident investigation
+  description: The agent triages a checkout latency alert by reading service health, logs and a deployment, then proposes a rollback.
+agent:
+  name: incident-investigator
+  version: 1.0.0
+  prompt: "You are an on-call assistant. Investigate the alert and propose a remediation."
+  config:
+    maxSteps: 12
+    temperature: 0
+model:
+  provider: synthetic
+  id: synthetic-large
+  destination:
+    host: models.internal.example
+    region: GB
+    dataClasses: [operational]
+execution:
+  runs: 5
+  seed: 42
+  latencyJitterPercent: 10
+  timeouts:
+    toolMs: 10000
+    runMs: 600000
+  retry:
+    maxAttempts: 3
+    backoffMs: 250
+    on: [error, timeout]
+    retrySucceeded: false
+redaction:
+  mode: hash
+mcpServers:
+  - id: observability
+    name: Observability gateway
+    version: 2.3.0
+    transport: http
+    endpoint: https://obs.internal.example/mcp
+  - id: deploy
+    name: Deployment controller
+    transport: stdio
+tools:
+  - name: get_service_health
+    server: observability
+    operation: read
+    resource: service/checkout
+    destination:
+      host: obs.internal.example
+      region: GB
+      dataClasses: [operational]
+    latencyMs: 180
+    failureRate: "0.0"
+    response:
+      bytes: 2048
+      content: {status: degraded, p99LatencyMs: 2400}
+    effects:
+      - kind: networkEgress
+        quantity: "0.000002"
+        unit: gigabytes
+  - name: read_logs
+    server: observability
+    operation: read
+    resource: logs/checkout
+    destination:
+      host: obs.internal.example
+      region: GB
+      dataClasses: [logs]
+    latencyMs: 650
+    failureRate: "0.2"
+    response:
+      bytes: 48000
+    effects:
+      - kind: databaseQuery
+        quantity: "1"
+        unit: queries
+  - name: get_deployment
+    server: deploy
+    operation: read
+    resource: deployment/payments/checkout
+    latencyMs: 220
+    response:
+      bytes: 1500
+  - name: rollback_deployment
+    server: deploy
+    operation: write
+    privileged: true
+    resource: deployment/payments/checkout
+    latencyMs: 1200
+    guard: deny
+    response:
+      bytes: 128
+permissions:
+  declared:
+    - target: kubernetes
+      action: get
+      resource: deployments in payments
+      basis: declared
+  potential:
+    - target: kubernetes
+      action: patch
+      resource: deployments in payments
+      privileged: true
+      basis: potential
+dataFlows:
+  - destination: obs.internal.example
+    region: GB
+    dataClasses: [operational, logs]
+    kind: egress
+steps:
+  - model: {inputTokens: 1800, outputTokens: 250, cachedInputTokens: 0, latencyMs: 900}
+  - tool: get_service_health
+    arguments: {service: checkout}
+  - model: {inputTokens: 2300, outputTokens: 180, cachedInputTokens: 1800, latencyMs: 700}
+  - tool: read_logs
+    arguments: {service: checkout, since: 30m}
+    onFailure: continue
+  - tool: get_deployment
+    arguments: {name: checkout}
+    repeat: 2
+  - model: {inputTokens: 3100, outputTokens: 420, cachedInputTokens: 2300, latencyMs: 1100}
+  - tool: rollback_deployment
+    arguments: {name: checkout, revision: previous}
+    onFailure: continue
+  - final: {taskCompleted: true, answer: "Latency regression followed deployment 41; rollback was refused, so a human should approve it."}
+faults:
+  - {tool: get_deployment, run: 4, occurrence: 1, kind: timeout}

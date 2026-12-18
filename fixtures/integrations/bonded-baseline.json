@@ -1,0 +1,28 @@
+{
+  "boundaries": [
+    {
+      "boundary": "DataBoundary/rag-london/uk-only",
+      "description": "prompts, embeddings and documents stay in the UK",
+      "regions": "GB",
+      "inside": true,
+      "workloads": 2,
+      "findings": [
+        {
+          "kind": "Excepted",
+          "data": ["telemetry"],
+          "to": "otel-collector.observability.svc",
+          "where": "aws/eu-west-1 (IE)",
+          "summary": "telemetry reach otel-collector.observability.svc in aws/eu-west-1 (IE)",
+          "path": [
+            "Deployment/rag-london/api",
+            "Service/observability/otel-collector"
+          ],
+          "reason": "EU telemetry store accepted by the data protection officer"
+        }
+      ]
+    }
+  ],
+  "warnings": [
+    "synthetic fixture written for Ballast's tests; not produced by a real Bonded run"
+  ]
+}

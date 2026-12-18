@@ -1,0 +1,83 @@
+# Ballast in GitLab CI: include this file, or copy the jobs into .gitlab-ci.yml.
+#
+# Pipeline: build (or restore) ballast -> check -> deploy.
+#   * `ballast-check` records both traces, runs the check, and publishes the
+#     JUnit report in the merge request's test tab plus Markdown and HTML as
+#     downloadable artefacts. The job fails on any non-zero exit status.
+#   * `deploy` is the deployment gate. `needs` makes it wait for a passing
+#     check, so a blocked candidate can never reach it.
+#
+# Exit statuses: 0 passed, 1 policy violation, 2 invalid configuration,
+# 3 execution failure, 4 insufficient evidence.
+
+stages: [build, check, deploy]
+
+variables:
+  CARGO_HOME: "$CI_PROJECT_DIR/.cargo"   # keep the cargo cache inside the project so GitLab can cache it
+  BALLAST_POLICY: ballast.yaml
+  BALLAST_BASELINE_SCENARIO: scenarios/baseline.yaml
+  BALLAST_CANDIDATE_SCENARIO: scenarios/candidate.yaml
+
+# Build ballast once and hand the binary to later jobs as an artefact.
+# Alternative: download a release archive instead of compiling, for example
+#   curl -fsSL -o ballast.tgz "$BALLAST_RELEASE_URL" && echo "$BALLAST_SHA256  ballast.tgz" | sha256sum -c -
+build-ballast:
+  stage: build
+  image: rust:1            # any Rust 1.88 or newer
+  cache:
+    key: ballast-cargo-$CI_COMMIT_REF_SLUG
+    paths: [.cargo/registry, .cargo/git, target]
+  script:
+    - cargo build --release --locked -p ballast-cli
+    - mkdir -p bin && cp target/release/ballast bin/
+    - bin/ballast --version
+  artifacts:
+    paths: [bin/ballast]
+    expire_in: 1 day
+
+ballast-check:
+  stage: check
+  image: debian:stable-slim   # the binary needs nothing but libc
+  needs: [build-ballast]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - mkdir -p ballast-out
+    - bin/ballast record --scenario "$BALLAST_BASELINE_SCENARIO"  --output ballast-out/baseline.json
+    - bin/ballast record --scenario "$BALLAST_CANDIDATE_SCENARIO" --output ballast-out/candidate.json
+    # `check` exits non-zero on a violation, which fails the job. All reports
+    # are written first. --color never keeps the job log free of escape codes.
+    - >
+      bin/ballast check
+      --baseline ballast-out/baseline.json
+      --candidate ballast-out/candidate.json
+      --policy "$BALLAST_POLICY"
+      --color never
+      --report junit=ballast-out/junit.xml
+      --report markdown=ballast-out/report.md
+      --report html=ballast-out/report.html
+      --report sarif=ballast-out/ballast.sarif
+  artifacts:
+    when: always            # keep the reports precisely when the job fails
+    expire_in: 2 weeks
+    paths:
+      - ballast-out/report.md
+      - ballast-out/report.html
+      - ballast-out/ballast.sarif
+      - ballast-out/baseline.json
+      - ballast-out/candidate.json
+    reports:
+      junit: ballast-out/junit.xml   # findings appear in the merge request's Tests tab
+
+# The deployment gate. It only starts if ballast-check passed.
+deploy:
+  stage: deploy
+  image: debian:stable-slim
+  needs: [ballast-check]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  environment: production
+  script:
+    - echo "Ballast passed; deploying $CI_COMMIT_SHORT_SHA"
+    # - ./deploy.sh

@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=../../schemas/policy.schema.json
+#
+# Data residency (EU/EEA and adequacy): data may only go to listed regions.
+#
+# Philosophy: where the data goes matters more than what it costs. Any
+# destination outside the list fails; so does any destination whose region
+# cannot be worked out, because unknown is not the same as allowed.
+#
+# The list below is an example, not legal advice: IE, DE, FR, NL, BE, LU,
+# ES, IT, PT, AT, SE, DK, FI, PL, CZ plus CH and NO. Agree your own list with
+# your data protection officer. Add GB if your adequacy position allows it.
+# Region codes are ISO 3166-1 alpha-2 and describe the destination, which
+# you declare in the scenario or with --region-map when importing OTel spans.
+#
+# Behaviour on the demo traces: those send data to GB (and the regressed
+# candidate also to US), and GB is not in the list. So both the regressed and
+# the fixed candidate fail on the data-region rule (exit 1) and nothing else.
+# That is the policy working as written; add GB to the list to see the fixed
+# candidate pass.
+apiVersion: ballast.dev/v1alpha1
+kind: RegressionPolicy
+metadata:
+  name: data-residency-eu
+  description: Data may only be sent to approved EU and EEA-adequate regions.
+spec:
+  data:
+    allowedRegions: [IE, DE, FR, NL, BE, LU, ES, IT, PT, AT, SE, DK, FI, PL, CZ, CH, NO]
+    allowNewDestinations: false
+    allowUnresolvedDestinations: false
+    allowNewDataClasses: false
+    allowNewPotentialDataFlows: false
+  permissions:
+    allowExpandedReach: false
+  # Keep the behavioural and cost limits loose: this policy is about data.
+  cost:
+    currency: GBP
+    maximumIncreasePercent: {warn: 25}
+  evidence:
+    incomplete: fail
+    minimumRuns: 3

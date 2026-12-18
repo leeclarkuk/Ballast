@@ -1,0 +1,40 @@
+# Synthetic prices for offline demonstration.
+# These are NOT any provider's real prices. Never use them for budgeting.
+apiVersion: ballast.dev/v1alpha1
+kind: PricingCatalogue
+metadata:
+  name: synthetic
+  version: "2026-12"
+  source: "Synthetic prices for offline demonstration. These are not any provider's real prices."
+  synthetic: true
+  effectiveDate: "2026-12-01"
+currency: GBP
+models:
+  - provider: synthetic
+    model: synthetic-large
+    inputPerMillion: "2.40"
+    outputPerMillion: "12.00"
+    cachedInputPerMillion: "0.24"
+  - provider: synthetic
+    model: synthetic-small
+    inputPerMillion: "0.30"
+    outputPerMillion: "1.50"
+    cachedInputPerMillion: "0.03"
+embeddings:
+  - provider: synthetic
+    model: synthetic-embed
+    perMillion: "0.10"
+tools:
+  - name: get_service_health
+    perCall: "0.0010"
+  # An explicit wildcard default. It only applies because it is listed here.
+  - name: "*"
+    perCall: "0.0020"
+compute:
+  perVcpuSecond: "0.000012"
+databaseQueries:
+  perQuery: "0.000004"
+storageOperations:
+  perThousandRequests: "0.0004"
+networkTransfer:
+  perGigabyte: "0.07"

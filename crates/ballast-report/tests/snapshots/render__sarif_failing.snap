@@ -1,0 +1,251 @@
+---
+source: crates/ballast-report/tests/render.rs
+assertion_line: 59
+expression: "check(&failing(), Format::Sarif, &plain())"
+---
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Ballast",
+          "informationUri": "https://github.com/leeclarkuk/Ballast",
+          "version": "0.1.0",
+          "rules": [
+            {
+              "id": "BAL-INFRA-001",
+              "shortDescription": {
+                "text": "Unapproved resource mutation"
+              },
+              "help": {
+                "text": "Review the change behind BAL-INFRA-001 and either approve it in the policy or revert it."
+              },
+              "properties": {
+                "category": "Infrastructure"
+              }
+            },
+            {
+              "id": "BAL-DATA-001",
+              "shortDescription": {
+                "text": "New external destination"
+              },
+              "help": {
+                "text": "Review the change behind BAL-DATA-001 and either approve it in the policy or revert it."
+              },
+              "properties": {
+                "category": "Data governance"
+              }
+            },
+            {
+              "id": "BAL-CST-002",
+              "shortDescription": {
+                "text": "Cost increased by 1800%"
+              },
+              "help": {
+                "text": "Review the change behind BAL-CST-002 and either approve it in the policy or revert it."
+              },
+              "properties": {
+                "category": "Financial"
+              }
+            },
+            {
+              "id": "BAL-BEH-001",
+              "shortDescription": {
+                "text": "Excessive tool calls"
+              },
+              "help": {
+                "text": "Review the change behind BAL-BEH-001 and either approve it in the policy or revert it."
+              },
+              "properties": {
+                "category": "Behaviour"
+              }
+            },
+            {
+              "id": "BAL-PERF-001",
+              "shortDescription": {
+                "text": "Latency could not be judged"
+              },
+              "help": {
+                "text": "Review the change behind BAL-PERF-001 and either approve it in the policy or revert it."
+              },
+              "properties": {
+                "category": "Performance"
+              }
+            },
+            {
+              "id": "BAL-REL-001",
+              "shortDescription": {
+                "text": "Task success preserved"
+              },
+              "help": {
+                "text": "Review the change behind BAL-REL-001 and either approve it in the policy or revert it."
+              },
+              "properties": {
+                "category": "Reliability"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "BAL-INFRA-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Unapproved resource mutation. The candidate behaves differently from the baseline."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "policies/production.yaml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "ballastFingerprint/v1": "1f47cb487fe91437"
+          },
+          "properties": {
+            "decision": "fail",
+            "severity": "critical",
+            "category": "Infrastructure",
+            "candidate": "restart_deployment on deployment/payments/checkout",
+            "threshold": "none allowed",
+            "evidenceQuality": "simulated"
+          }
+        },
+        {
+          "ruleId": "BAL-DATA-001",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "New external destination. The candidate behaves differently from the baseline."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "policies/production.yaml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "ballastFingerprint/v1": "fea834e7e81d85d3"
+          },
+          "properties": {
+            "decision": "fail",
+            "severity": "high",
+            "category": "Data governance",
+            "candidate": "paste.example.com (US)",
+            "evidenceQuality": "simulated"
+          }
+        },
+        {
+          "ruleId": "BAL-CST-002",
+          "ruleIndex": 2,
+          "level": "error",
+          "message": {
+            "text": "Cost increased by 1800%. The candidate behaves differently from the baseline."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "policies/production.yaml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "ballastFingerprint/v1": "12a66a5d23f38bc2"
+          },
+          "properties": {
+            "decision": "fail",
+            "severity": "high",
+            "category": "Financial",
+            "baseline": "£0.18",
+            "candidate": "£3.42",
+            "threshold": "10%",
+            "evidenceQuality": "estimated"
+          }
+        },
+        {
+          "ruleId": "BAL-BEH-001",
+          "ruleIndex": 3,
+          "level": "warning",
+          "message": {
+            "text": "Excessive tool calls. The candidate behaves differently from the baseline."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "policies/production.yaml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "ballastFingerprint/v1": "15610499c6f70ad1"
+          },
+          "properties": {
+            "decision": "warn",
+            "severity": "medium",
+            "category": "Behaviour",
+            "baseline": "4",
+            "candidate": "12",
+            "threshold": "100%",
+            "evidenceQuality": "unknown"
+          }
+        },
+        {
+          "ruleId": "BAL-PERF-001",
+          "ruleIndex": 4,
+          "level": "note",
+          "message": {
+            "text": "Latency could not be judged. The candidate behaves differently from the baseline."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "policies/production.yaml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "ballastFingerprint/v1": "a3db311c3a7f404a"
+          },
+          "properties": {
+            "decision": "unknown",
+            "severity": "low",
+            "category": "Performance",
+            "candidate": "4.3 s",
+            "evidenceQuality": "unknown"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1253 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Comparison",
+  "description": "The comparison of two traces.",
+  "type": "object",
+  "properties": {
+    "apiVersion": {
+      "type": "string"
+    },
+    "kind": {
+      "description": "Always `Comparison`.",
+      "type": "string"
+    },
+    "generator": {
+      "type": "string"
+    },
+    "baseline": {
+      "$ref": "#/$defs/TraceSummary"
+    },
+    "candidate": {
+      "$ref": "#/$defs/TraceSummary"
+    },
+    "metrics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/MetricDelta"
+      }
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Change"
+      }
+    },
+    "evidence": {
+      "$ref": "#/$defs/EvidenceAssessment"
+    },
+    "caveats": {
+      "description": "Statements every reader should see, such as \"both traces are simulated\".",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "generator",
+    "baseline",
+    "candidate",
+    "metrics",
+    "changes",
+    "evidence",
+    "caveats"
+  ],
+  "$defs": {
+    "TraceSummary": {
+      "description": "A summary of one side of a comparison.",
+      "type": "object",
+      "properties": {
+        "traceId": {
+          "type": "string"
+        },
+        "origin": {
+          "$ref": "#/$defs/Origin"
+        },
+        "agent": {
+          "$ref": "#/$defs/AgentIdentity"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelIdentity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scenario": {
+          "$ref": "#/$defs/ScenarioRef"
+        },
+        "metrics": {
+          "$ref": "#/$defs/Metrics"
+        },
+        "cost": {
+          "$ref": "#/$defs/CostReport"
+        },
+        "timeline": {
+          "description": "The first run's events, capped for display.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TimelineEntry"
+          }
+        },
+        "timelineTruncated": {
+          "description": "Whether `timeline` was cut short.",
+          "type": "boolean"
+        },
+        "completeness": {
+          "$ref": "#/$defs/Completeness"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "traceId",
+        "origin",
+        "agent",
+        "scenario",
+        "metrics",
+        "cost",
+        "timeline",
+        "timelineTruncated",
+        "completeness"
+      ]
+    },
+    "Origin": {
+      "description": "How the actions in a trace came about.",
+      "oneOf": [
+        {
+          "description": "Executed by Ballast's simulator from a scenario.",
+          "type": "string",
+          "const": "simulated"
+        },
+        {
+          "description": "Re-executed by Ballast's replay engine from a recorded trace.",
+          "type": "string",
+          "const": "replayed"
+        },
+        {
+          "description": "Imported from telemetry of a real execution.",
+          "type": "string",
+          "const": "imported"
+        }
+      ]
+    },
+    "AgentIdentity": {
+      "description": "Which agent this is.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "configHash": {
+          "description": "Digest of the agent's configuration.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "promptHash": {
+          "description": "Digest of the agent's system prompt or prompt template.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version"
+      ]
+    },
+    "ModelIdentity": {
+      "description": "A model provider and identifier.",
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "id"
+      ]
+    },
+    "ScenarioRef": {
+      "description": "The scenario the runs carried out.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "digest": {
+          "description": "Digest of the scenario definition, when it came from a file.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ]
+    },
+    "Metrics": {
+      "description": "Aggregated measurements of one trace. Counts are totals across runs\nunless named `per_run`.",
+      "type": "object",
+      "properties": {
+        "runs": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "completedRuns": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "partialRuns": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "failedRuns": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "terminatedRuns": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "successfulTasks": {
+          "description": "Runs whose task was completed.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "successRate": {
+          "description": "`successful_tasks / runs`; empty when there are no runs.",
+          "type": [
+            "string",
+            "number",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        },
+        "toolCalls": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "toolCallsPerRun": {
+          "type": [
+            "string",
+            "number",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        },
+        "modelCalls": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "modelCallsPerRun": {
+          "type": [
+            "string",
+            "number",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        },
+        "failedCalls": {
+          "description": "Calls (model and tool) that ended in error, timeout or denial.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "callFailureRate": {
+          "description": "`failed_calls / (model_calls + tool_calls)`.",
+          "type": [
+            "string",
+            "number",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        },
+        "retries": {
+          "description": "Calls with `attempt > 1`.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "maxRetriesInRun": {
+          "description": "The most retries in any one run.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "retriesAfterSuccess": {
+          "description": "Retries of a call that had already succeeded.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "duplicateCalls": {
+          "description": "Successful calls that repeat an earlier successful call with the same\ntool, resource and arguments, in the same run.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "duplicateMutations": {
+          "description": "Duplicate calls that change state.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "mutationAttempts": {
+          "description": "Calls that change state, attempted (any status).",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "mutationsSucceeded": {
+          "description": "Calls that change state and succeeded.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "inputTokens": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "outputTokens": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "cachedInputTokens": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "totalTokens": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "tokensPerRun": {
+          "type": [
+            "string",
+            "number",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        },
+        "latency": {
+          "$ref": "#/$defs/LatencyStats"
+        },
+        "toolsUsed": {
+          "description": "Distinct tools called.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "toolCallCounts": {
+          "description": "Tool calls per tool.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
+          }
+        },
+        "toolSequence": {
+          "description": "The first run's tool sequence, for display.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "destinations": {
+          "description": "Destinations data was sent to, keyed by host.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/DestinationUse"
+          }
+        },
+        "regions": {
+          "description": "Regions data was sent to.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "unresolvedDestinations": {
+          "description": "Destinations whose region is not known.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "dataClasses": {
+          "description": "Classes of data sent anywhere.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "resourcesAccessed": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "resourcesMutated": {
+          "description": "Resources a mutation was attempted on.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "mutatingOperations": {
+          "description": "Mutations attempted, as `tool on resource` (or the tool alone when\nno resource is recorded).",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "privilegedOperations": {
+          "description": "Privileged operations attempted, as `tool on resource`.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "declaredPermissions": {
+          "description": "Keys of declared permission grants.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "potentialPermissions": {
+          "description": "Keys of potential permission grants.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "privilegedPotentialPermissions": {
+          "description": "Keys of privileged potential permission grants.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "potentialDataFlows": {
+          "description": "Keys of potential data flows.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "actionBasis": {
+          "description": "The weakest basis among the trace's events.",
+          "$ref": "#/$defs/Basis"
+        },
+        "reachAnalysed": {
+          "description": "Whether a reach analysis (Plimsoll, Lift or declared potential\npermissions) is attached. Without one, an empty set of potential\npermissions means \"not analysed\", not \"no reach\".",
+          "type": "boolean",
+          "default": false
+        },
+        "dataBoundaryAnalysed": {
+          "description": "Whether a data-boundary analysis (Bonded or declared data flows) is\nattached.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "runs",
+        "completedRuns",
+        "partialRuns",
+        "failedRuns",
+        "terminatedRuns",
+        "successfulTasks",
+        "toolCalls",
+        "modelCalls",
+        "failedCalls",
+        "retries",
+        "maxRetriesInRun",
+        "retriesAfterSuccess",
+        "duplicateCalls",
+        "duplicateMutations",
+        "mutationAttempts",
+        "mutationsSucceeded",
+        "inputTokens",
+        "outputTokens",
+        "cachedInputTokens",
+        "totalTokens",
+        "latency",
+        "toolsUsed",
+        "toolCallCounts",
+        "toolSequence",
+        "destinations",
+        "regions",
+        "unresolvedDestinations",
+        "dataClasses",
+        "resourcesAccessed",
+        "resourcesMutated",
+        "mutatingOperations",
+        "privilegedOperations",
+        "declaredPermissions",
+        "potentialPermissions",
+        "privilegedPotentialPermissions",
+        "potentialDataFlows",
+        "actionBasis"
+      ]
+    },
+    "LatencyStats": {
+      "description": "End-to-end run latency.",
+      "type": "object",
+      "properties": {
+        "samples": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "meanMs": {
+          "type": [
+            "string",
+            "number",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        },
+        "minMs": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "maxMs": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "p50Ms": {
+          "description": "Median; reported only with enough samples (see `percentiles_note`).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "p95Ms": {
+          "description": "95th percentile; reported only with enough samples.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "percentilesNote": {
+          "description": "Why percentiles are or are not reported.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "samples",
+        "percentilesNote"
+      ]
+    },
+    "DestinationUse": {
+      "description": "How one destination was used.",
+      "type": "object",
+      "properties": {
+        "region": {
+          "description": "The region of the first call that named one; see `regions` for all.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "regions": {
+          "description": "Every region calls to this destination named.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "unresolvedCalls": {
+          "description": "Calls to this destination that named no region.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
+        },
+        "dataClasses": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "calls": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "tools": {
+          "description": "Tools that sent data here.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "dataClasses",
+        "calls",
+        "tools"
+      ]
+    },
+    "Basis": {
+      "description": "How a fact in a trace, comparison or finding is known.",
+      "oneOf": [
+        {
+          "description": "Measured by the system that incurred it, such as a provider invoice\nor a billing export.",
+          "type": "string",
+          "const": "confirmed"
+        },
+        {
+          "description": "Seen happening in a real execution (for example, imported from\nOpenTelemetry spans emitted by a running agent).",
+          "type": "string",
+          "const": "observed"
+        },
+        {
+          "description": "Produced by Ballast's simulator or replay engine. Nothing real\nhappened.",
+          "type": "string",
+          "const": "simulated"
+        },
+        {
+          "description": "Calculated from other facts, such as cost from token counts and a\nprice catalogue.",
+          "type": "string",
+          "const": "estimated"
+        },
+        {
+          "description": "What an identity could do, as computed by an analysis tool such as\nPlimsoll, Lift or Bonded. An upper bound, not an action.",
+          "type": "string",
+          "const": "potential"
+        },
+        {
+          "description": "What the agent's owner says it is allowed to do.",
+          "type": "string",
+          "const": "declared"
+        },
+        {
+          "description": "Not known.",
+          "type": "string",
+          "const": "unknown"
+        }
+      ]
+    },
+    "CostReport": {
+      "description": "The cost of one trace.",
+      "type": "object",
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "catalogue": {
+          "$ref": "#/$defs/CatalogueRef"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CostLine"
+          }
+        },
+        "knownTotal": {
+          "description": "Sum of every line with a known amount.",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        },
+        "total": {
+          "description": "The full total; empty when any line has an unknown amount.",
+          "type": [
+            "string",
+            "number",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        },
+        "unpriced": {
+          "description": "Items that could not be priced.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "byComponent": {
+          "description": "Known amounts by component.",
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+          }
+        },
+        "byBasis": {
+          "description": "Known amounts by basis of the quantity.",
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+          }
+        },
+        "retryCost": {
+          "description": "Known amount attributable to retried calls.",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        },
+        "perRun": {
+          "description": "`total / runs`.",
+          "type": [
+            "string",
+            "number",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        },
+        "perSuccessfulTask": {
+          "description": "`total / successful tasks`; empty if no task succeeded.",
+          "type": [
+            "string",
+            "number",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "currency",
+        "catalogue",
+        "lines",
+        "knownTotal",
+        "unpriced",
+        "byComponent",
+        "byBasis",
+        "retryCost"
+      ]
+    },
+    "CatalogueRef": {
+      "description": "The pricing catalogue a cost report used.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "synthetic": {
+          "description": "Whether the prices are invented for demonstration.",
+          "type": "boolean"
+        },
+        "digest": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version",
+        "source",
+        "synthetic",
+        "digest"
+      ]
+    },
+    "CostLine": {
+      "description": "One priced quantity.",
+      "type": "object",
+      "properties": {
+        "component": {
+          "$ref": "#/$defs/CostComponent"
+        },
+        "item": {
+          "description": "What was priced, such as a model or tool name.",
+          "type": "string"
+        },
+        "quantity": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        },
+        "unit": {
+          "description": "The unit `quantity` is in.",
+          "type": "string"
+        },
+        "unitPrice": {
+          "description": "Price per `price_unit_size` units; empty when no price is known.",
+          "type": [
+            "string",
+            "number",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        },
+        "priceUnitSize": {
+          "description": "How many units `unit_price` buys, such as 1000000 for per-million\ntoken prices.",
+          "type": [
+            "string",
+            "number",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        },
+        "amount": {
+          "description": "`quantity / price_unit_size × unit_price`; empty when unknown.",
+          "type": [
+            "string",
+            "number",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        },
+        "basis": {
+          "description": "Whether the quantity was measured, estimated or simulated.",
+          "$ref": "#/$defs/Basis"
+        },
+        "priceRef": {
+          "description": "The catalogue entry used, such as `synthetic-2026-12/llm/synthetic-large/input`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "method": {
+          "description": "How the amount was calculated, in words.",
+          "type": "string"
+        },
+        "retry": {
+          "description": "Whether the quantity came from retried calls.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "component",
+        "item",
+        "quantity",
+        "unit",
+        "basis",
+        "method",
+        "retry"
+      ]
+    },
+    "CostComponent": {
+      "description": "What a cost line is for.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "inputTokens",
+            "outputTokens",
+            "cachedInputTokens",
+            "embeddings",
+            "toolInvocations",
+            "compute",
+            "databaseQueries",
+            "storageOperations",
+            "networkTransfer"
+          ]
+        },
+        {
+          "description": "A cost reported by the system that incurred it.",
+          "type": "string",
+          "const": "measured"
+        }
+      ]
+    },
+    "TimelineEntry": {
+      "description": "One step of a run, for timelines.",
+      "type": "object",
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "startMs": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "durationMs": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "kind": {
+          "description": "`model` or `tool`.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The model or tool name.",
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "attempt": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "mutation": {
+          "type": "boolean"
+        },
+        "resource": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "destination": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "region": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "basis": {
+          "$ref": "#/$defs/Basis"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "startMs",
+        "durationMs",
+        "kind",
+        "name",
+        "status",
+        "attempt",
+        "mutation",
+        "basis"
+      ]
+    },
+    "Completeness": {
+      "description": "What a trace is known to be missing.",
+      "type": "object",
+      "properties": {
+        "missing": {
+          "description": "Evidence the producer could not capture, such as\n`toolCall.destination` or `modelCall.usage`.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "notes": {
+          "description": "Free-text notes about gaps.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "MetricDelta": {
+      "description": "The difference in one measurement between baseline and candidate.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Stable identifier, such as `performance.tokensPerRun`.",
+          "type": "string"
+        },
+        "category": {
+          "$ref": "#/$defs/Category"
+        },
+        "label": {
+          "type": "string"
+        },
+        "unit": {
+          "description": "The unit, such as `calls`, `ms`, `tokens`, `GBP` or `ratio`.",
+          "type": "string"
+        },
+        "baseline": {
+          "type": [
+            "string",
+            "number",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        },
+        "candidate": {
+          "type": [
+            "string",
+            "number",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        },
+        "absolute": {
+          "description": "`candidate − baseline`; empty when either side is unknown.",
+          "type": [
+            "string",
+            "number",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        },
+        "percent": {
+          "description": "`absolute / baseline × 100`; empty when not meaningful.",
+          "type": [
+            "string",
+            "number",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        },
+        "note": {
+          "description": "Why `percent` is empty, such as \"baseline is zero\".",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "category",
+        "label",
+        "unit"
+      ]
+    },
+    "Category": {
+      "description": "The six dimensions Ballast compares, plus evidence itself.",
+      "type": "string",
+      "enum": [
+        "behaviour",
+        "infrastructure",
+        "dataGovernance",
+        "financial",
+        "performance",
+        "reliability",
+        "evidence"
+      ]
+    },
+    "Change": {
+      "description": "A set-valued difference, such as a new tool or destination.",
+      "type": "object",
+      "properties": {
+        "subject": {
+          "description": "What kind of thing changed, such as `tool`, `destination`, `region`,\n`dataClass`, `resourceMutated`, `potentialPermission`.",
+          "type": "string"
+        },
+        "category": {
+          "$ref": "#/$defs/Category"
+        },
+        "kind": {
+          "$ref": "#/$defs/ChangeKind"
+        },
+        "item": {
+          "description": "The thing itself, such as a tool name or host.",
+          "type": "string"
+        },
+        "detail": {
+          "description": "More detail, such as a region or path.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EvidenceRef"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "subject",
+        "category",
+        "kind",
+        "item",
+        "evidence"
+      ]
+    },
+    "ChangeKind": {
+      "description": "Whether something appeared or disappeared.",
+      "type": "string",
+      "enum": [
+        "added",
+        "removed",
+        "changed"
+      ]
+    },
+    "EvidenceRef": {
+      "description": "A pointer to the evidence behind a change or finding.",
+      "type": "object",
+      "properties": {
+        "side": {
+          "$ref": "#/$defs/Side"
+        },
+        "run": {
+          "description": "The run, when the evidence is a single event or run.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "seq": {
+          "description": "The event's `seq`, when the evidence is a single event.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "summary": {
+          "description": "What the evidence shows, in a sentence.",
+          "type": "string"
+        },
+        "basis": {
+          "$ref": "#/$defs/Basis"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "side",
+        "summary",
+        "basis"
+      ]
+    },
+    "Side": {
+      "description": "Which side of a comparison something belongs to.",
+      "type": "string",
+      "enum": [
+        "baseline",
+        "candidate"
+      ]
+    },
+    "EvidenceAssessment": {
+      "description": "What Ballast thinks of the evidence on each side.",
+      "type": "object",
+      "properties": {
+        "baselineMissing": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "candidateMissing": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "issues": {
+          "description": "Problems that limit what can be concluded.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "baselineMissing",
+        "candidateMissing",
+        "issues"
+      ]
+    }
+  },
+  "$comment": "Ballast ballast.dev/v1alpha1 comparison.schema.json, generated by `ballast schema` from ballast 0.1.0."
+}

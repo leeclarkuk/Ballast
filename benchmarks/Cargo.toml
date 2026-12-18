@@ -1,0 +1,34 @@
+[package]
+name = "ballast-benchmarks"
+description = "Criterion benchmarks for Ballast"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+ballast-core.workspace = true
+ballast-cost.workspace = true
+ballast-replay.workspace = true
+ballast-diff.workspace = true
+ballast-policy.workspace = true
+ballast-report.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+tempfile.workspace = true
+
+[[bench]]
+name = "pipeline"
+harness = false
+
+[[bench]]
+name = "trace_io"
+harness = false
+
+[lints]
+workspace = true

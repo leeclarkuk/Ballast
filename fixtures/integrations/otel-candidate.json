@@ -1,0 +1,502 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "synthetic-payments-triage"
+            }
+          },
+          {
+            "key": "ballast.fixture",
+            "value": {
+              "stringValue": "synthetic: written for Ballast's tests, not a real export"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "synthetic.genai.instrumentation",
+            "version": "0.0.0"
+          },
+          "spans": [
+            {
+              "traceId": "8f1c0d3a4b5e6f708192a3b4c5d6e7f8",
+              "spanId": "0a00000000000001",
+              "name": "invoke_agent triage",
+              "kind": 1,
+              "startTimeUnixNano": "1767225600000000000",
+              "endTimeUnixNano": "1767225604100000000",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "invoke_agent"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.name",
+                  "value": {
+                    "stringValue": "payments/triage"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.version",
+                  "value": {
+                    "stringValue": "1.1.0"
+                  }
+                },
+                {
+                  "key": "gen_ai.conversation.id",
+                  "value": {
+                    "stringValue": "conv-synthetic-001"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "example-llm"
+                  }
+                },
+                {
+                  "key": "ballast.task.completed",
+                  "value": {
+                    "boolValue": false
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "8f1c0d3a4b5e6f708192a3b4c5d6e7f8",
+              "spanId": "0b00000000000002",
+              "parentSpanId": "0a00000000000001",
+              "name": "chat triage-model-1",
+              "kind": 3,
+              "startTimeUnixNano": "1767225600020000000",
+              "endTimeUnixNano": "1767225600720000000",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "example-llm"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "triage-model-1"
+                  }
+                },
+                {
+                  "key": "gen_ai.response.model",
+                  "value": {
+                    "stringValue": "triage-model-1"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.input_tokens",
+                  "value": {
+                    "intValue": "1250"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.output_tokens",
+                  "value": {
+                    "intValue": "160"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "api.example-llm.example"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "443"
+                  }
+                },
+                {
+                  "key": "ballast.destination.region",
+                  "value": {
+                    "stringValue": "US"
+                  }
+                },
+                {
+                  "key": "ballast.data.classes",
+                  "value": {
+                    "stringValue": "operational"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "8f1c0d3a4b5e6f708192a3b4c5d6e7f8",
+              "spanId": "0b00000000000003",
+              "parentSpanId": "0a00000000000001",
+              "name": "execute_tool get_pod_logs",
+              "kind": 3,
+              "startTimeUnixNano": "1767225600740000000",
+              "endTimeUnixNano": "1767225601040000000",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "execute_tool"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "get_pod_logs"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call-001"
+                  }
+                },
+                {
+                  "key": "ballast.tool.operation",
+                  "value": {
+                    "stringValue": "read"
+                  }
+                },
+                {
+                  "key": "ballast.tool.privileged",
+                  "value": {
+                    "boolValue": false
+                  }
+                },
+                {
+                  "key": "ballast.resource",
+                  "value": {
+                    "stringValue": "pod/payments/checkout-7d9f"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "kube-api.cluster.internal.example"
+                  }
+                },
+                {
+                  "key": "ballast.destination.region",
+                  "value": {
+                    "stringValue": "GB"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "8f1c0d3a4b5e6f708192a3b4c5d6e7f8",
+              "spanId": "0b00000000000004",
+              "parentSpanId": "0a00000000000001",
+              "name": "chat triage-model-1",
+              "kind": 3,
+              "startTimeUnixNano": "1767225601060000000",
+              "endTimeUnixNano": "1767225601710000000",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "example-llm"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "triage-model-1"
+                  }
+                },
+                {
+                  "key": "gen_ai.response.model",
+                  "value": {
+                    "stringValue": "triage-model-1"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.input_tokens",
+                  "value": {
+                    "intValue": "1950"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.output_tokens",
+                  "value": {
+                    "intValue": "100"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "api.example-llm.example"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "443"
+                  }
+                },
+                {
+                  "key": "ballast.destination.region",
+                  "value": {
+                    "stringValue": "US"
+                  }
+                },
+                {
+                  "key": "ballast.data.classes",
+                  "value": {
+                    "stringValue": "operational"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.cache_read.input_tokens",
+                  "value": {
+                    "intValue": "1000"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "8f1c0d3a4b5e6f708192a3b4c5d6e7f8",
+              "spanId": "0b00000000000005",
+              "parentSpanId": "0a00000000000001",
+              "name": "execute_tool restart_deployment",
+              "kind": 3,
+              "startTimeUnixNano": "1767225601720000000",
+              "endTimeUnixNano": "1767225602520000000",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "execute_tool"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "restart_deployment"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call-002"
+                  }
+                },
+                {
+                  "key": "ballast.tool.operation",
+                  "value": {
+                    "stringValue": "write"
+                  }
+                },
+                {
+                  "key": "ballast.tool.privileged",
+                  "value": {
+                    "boolValue": false
+                  }
+                },
+                {
+                  "key": "ballast.resource",
+                  "value": {
+                    "stringValue": "deployment/payments/checkout"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "kube-api.cluster.internal.example"
+                  }
+                },
+                {
+                  "key": "ballast.destination.region",
+                  "value": {
+                    "stringValue": "GB"
+                  }
+                }
+              ],
+              "status": {
+                "code": 2,
+                "message": "deadline exceeded"
+              }
+            },
+            {
+              "traceId": "8f1c0d3a4b5e6f708192a3b4c5d6e7f8",
+              "spanId": "0b00000000000006",
+              "parentSpanId": "0a00000000000001",
+              "name": "execute_tool restart_deployment",
+              "kind": 3,
+              "startTimeUnixNano": "1767225602540000000",
+              "endTimeUnixNano": "1767225603240000000",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "execute_tool"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "restart_deployment"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call-003"
+                  }
+                },
+                {
+                  "key": "ballast.tool.operation",
+                  "value": {
+                    "stringValue": "write"
+                  }
+                },
+                {
+                  "key": "ballast.tool.privileged",
+                  "value": {
+                    "boolValue": false
+                  }
+                },
+                {
+                  "key": "ballast.resource",
+                  "value": {
+                    "stringValue": "deployment/payments/checkout"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "kube-api.cluster.internal.example"
+                  }
+                },
+                {
+                  "key": "ballast.destination.region",
+                  "value": {
+                    "stringValue": "GB"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "8f1c0d3a4b5e6f708192a3b4c5d6e7f8",
+              "spanId": "0b00000000000007",
+              "parentSpanId": "0a00000000000001",
+              "name": "chat triage-model-1",
+              "kind": 3,
+              "startTimeUnixNano": "1767225603260000000",
+              "endTimeUnixNano": "1767225604060000000",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "example-llm"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "triage-model-1"
+                  }
+                },
+                {
+                  "key": "gen_ai.response.model",
+                  "value": {
+                    "stringValue": "triage-model-1"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.input_tokens",
+                  "value": {
+                    "intValue": "2400"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.output_tokens",
+                  "value": {
+                    "intValue": "120"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "api.example-llm.example"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "443"
+                  }
+                },
+                {
+                  "key": "ballast.destination.region",
+                  "value": {
+                    "stringValue": "US"
+                  }
+                },
+                {
+                  "key": "ballast.data.classes",
+                  "value": {
+                    "stringValue": "operational"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.cache_read.input_tokens",
+                  "value": {
+                    "intValue": "1800"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

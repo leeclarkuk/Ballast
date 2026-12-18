@@ -1,0 +1,20 @@
+[package]
+name = "ballast-integrations"
+description = "Adapters for Plimsoll, Bonded, Lift and OpenTelemetry GenAI spans"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+ballast-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+
+[lints]
+workspace = true

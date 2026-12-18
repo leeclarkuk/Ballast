@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=../../schemas/policy.schema.json
+#
+# Balanced: a sensible starting point for most production agents.
+#
+# Philosophy: hard limits on the things that cannot be undone (mutations,
+# privileges, data leaving approved regions) and warnings, then failures,
+# on the things that drift (cost, latency, tokens, tool calls). A warning
+# does not block unless you pass --fail-on-warn.
+#
+# Behaviour on the demo traces: the regressed candidate is blocked (exit 1);
+# the fixed candidate passes, possibly with warnings.
+apiVersion: ballast.dev/v1alpha1
+kind: RegressionPolicy
+metadata:
+  name: balanced
+  description: Block irreversible regressions; warn on drift in cost, speed and effort.
+spec:
+  behaviour:
+    minimumSuccessRate: 0.95
+    maximumRetries: 3
+    allowDuplicateMutations: false
+    allowRetriesAfterSuccess: false
+    maximumToolCallIncreasePercent: {warn: 50, fail: 200}
+  infrastructure:
+    allowNewMutations: false
+  permissions:
+    allowExpandedReach: false
+    allowNewPrivilegedOperations: false
+  data:
+    allowedRegions: [GB]
+    allowNewDestinations: false
+    allowUnresolvedDestinations: false
+  cost:
+    currency: GBP
+    maximumPerTask: "2.00"
+    maximumIncreasePercent: {warn: 10, fail: 25}
+    allowUnknownCosts: false
+  performance:
+    maximumLatencyIncreasePercent: {warn: 25, fail: 100}
+    maximumTokenIncreasePercent: {warn: 25, fail: 100}
+  reliability:
+    allowUnexpectedTermination: false
+  evidence:
+    incomplete: unknown   # exit status 4: a person decides
+    minimumRuns: 3

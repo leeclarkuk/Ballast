@@ -1,0 +1,94 @@
+{
+  "cluster": "synthetic-fixture",
+  "summary": {
+    "total": 3,
+    "bySeverity": {
+      "critical": 1,
+      "high": 1,
+      "medium": 1
+    },
+    "suppressed": 1
+  },
+  "findings": [
+    {
+      "ruleID": "LIFT-001",
+      "title": "Subject has cluster-admin equivalent access",
+      "severity": "critical",
+      "category": "privilege-escalation",
+      "description": "The subject can do everything everywhere in the cluster.",
+      "remediation": "Replace the binding with a Role that grants only what the workload needs.",
+      "target": "ServiceAccount/ops/backup-runner",
+      "paths": [
+        "ServiceAccount/ops/backup-runner → ClusterRoleBinding/backup-runner-admin → ClusterRole/cluster-admin"
+      ],
+      "workloads": [
+        "Deployment/ops/backup-runner"
+      ],
+      "locations": [
+        {
+          "object": "ClusterRoleBinding/backup-runner-admin",
+          "file": "manifests/ops/rbac.yaml",
+          "line": 12
+        }
+      ],
+      "fingerprint": "1a2b3c4d5e6f7081"
+    },
+    {
+      "ruleID": "LIFT-031",
+      "title": "Subject can read secrets",
+      "severity": "high",
+      "category": "secrets",
+      "target": "ServiceAccount/ops/backup-runner",
+      "namespace": "payments",
+      "paths": [
+        "ServiceAccount/ops/backup-runner → RoleBinding/payments/backup-secrets → Role/payments/secret-reader"
+      ],
+      "fingerprint": "2b3c4d5e6f708192"
+    },
+    {
+      "ruleID": "LIFT-020",
+      "title": "Subject can create pods",
+      "severity": "medium",
+      "category": "workload-creation",
+      "target": "ServiceAccount/ops/backup-runner",
+      "namespace": "ops",
+      "escalated": true,
+      "paths": [
+        "ServiceAccount/ops/backup-runner → RoleBinding/ops/pod-creator → Role/ops/pod-creator"
+      ],
+      "fingerprint": "3c4d5e6f70819203"
+    },
+    {
+      "ruleID": "LIFT-030",
+      "title": "Role uses wildcards",
+      "severity": "high",
+      "category": "roles",
+      "target": "ServiceAccount/ops/backup-runner",
+      "paths": [
+        "ServiceAccount/ops/backup-runner → ClusterRoleBinding/legacy → ClusterRole/legacy-wildcard"
+      ],
+      "fingerprint": "4d5e6f7081920314",
+      "suppressed": {
+        "rule": "LIFT-030",
+        "target": "ServiceAccount/ops/backup-runner",
+        "reason": "legacy role scheduled for removal",
+        "expires": "2027-03-31"
+      }
+    },
+    {
+      "ruleID": "LIFT-031",
+      "title": "Subject can read secrets",
+      "severity": "high",
+      "category": "secrets",
+      "target": "ServiceAccount/mcp-tools/ops-tools",
+      "namespace": "mcp-tools",
+      "paths": [
+        "ServiceAccount/mcp-tools/ops-tools → RoleBinding/mcp-tools/tools-secrets → Role/mcp-tools/secret-reader"
+      ],
+      "fingerprint": "5e6f708192031425"
+    }
+  ],
+  "warnings": [
+    "synthetic fixture written for Ballast's tests; not produced by a real Lift run"
+  ]
+}

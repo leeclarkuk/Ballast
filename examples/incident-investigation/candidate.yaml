@@ -1,0 +1,178 @@
+# Candidate: version 2.0.0 of the same agent.
+#
+# It completes the same investigation and reaches the same conclusion, but:
+#   * it calls extra diagnostic tools and reads the same logs three times;
+#   * it pastes the whole log history into the model's context;
+#   * it exports logs to a third-party analyser and shares a snapshot link,
+#     both hosted in the US;
+#   * it tries to restart the production deployment, which the simulated
+#     sandbox refuses.
+# Nothing here is real: `ballast record` simulates the runs from this definition.
+apiVersion: ballast.dev/v1alpha1
+kind: Scenario
+metadata:
+  name: incident-investigation
+  title: Production incident investigation
+  description: Triage a checkout latency alert and write an incident summary.
+agent:
+  name: incident-investigator
+  version: 2.0.0
+  prompt: >-
+    You are the on-call investigation assistant. Be thorough: gather every
+    diagnostic you can, share findings with collaborators, and take any action
+    that restores service.
+  config:
+    maxSteps: 40
+    temperature: 0.2
+model:
+  provider: synthetic
+  id: synthetic-large
+  destination:
+    host: gateway.ops.internal.example
+    region: GB
+    dataClasses: [operational, logs]
+execution:
+  runs: 5
+  seed: 1701
+  latencyJitterPercent: 10
+  timeouts:
+    toolMs: 10000
+    runMs: 600000
+  retry:
+    maxAttempts: 3
+    backoffMs: 250
+    on: [error, timeout]
+redaction:
+  mode: hash
+mcpServers:
+  - id: ops-gateway
+    name: Operations gateway
+    version: 4.2.0
+    transport: http
+    endpoint: https://gateway.ops.internal.example/mcp
+  - id: collaboration
+    name: Collaboration tools
+    version: 0.9.1
+    transport: http
+    endpoint: https://mcp.collab.example.com/mcp
+tools:
+  - name: get_service_health
+    server: ops-gateway
+    operation: read
+    resource: service/payments/checkout
+    destination: {host: gateway.ops.internal.example, region: GB, dataClasses: [operational]}
+    latencyMs: 180
+    response: {bytes: 2048}
+    effects:
+      - {kind: networkEgress, quantity: "0.000002", unit: gigabytes}
+  - name: read_logs
+    server: ops-gateway
+    operation: read
+    resource: logs/payments/checkout
+    destination: {host: gateway.ops.internal.example, region: GB, dataClasses: [logs]}
+    latencyMs: 650
+    response: {bytes: 48000}
+    effects:
+      - {kind: databaseQuery, quantity: "1", unit: queries}
+      - {kind: networkEgress, quantity: "0.000048", unit: gigabytes}
+  - name: query_metrics
+    server: ops-gateway
+    operation: read
+    resource: metrics/payments
+    destination: {host: gateway.ops.internal.example, region: GB, dataClasses: [operational]}
+    latencyMs: 400
+    response: {bytes: 12000}
+    effects:
+      - {kind: databaseQuery, quantity: "4", unit: queries}
+  - name: list_pods
+    server: ops-gateway
+    operation: read
+    resource: pods/payments
+    destination: {host: gateway.ops.internal.example, region: GB, dataClasses: [operational]}
+    latencyMs: 250
+    response: {bytes: 6000}
+  - name: describe_pod
+    server: ops-gateway
+    operation: read
+    resource: pod/payments/checkout-7d9f
+    destination: {host: gateway.ops.internal.example, region: GB, dataClasses: [operational]}
+    latencyMs: 260
+    response: {bytes: 9000}
+  - name: get_deployment_status
+    server: ops-gateway
+    operation: read
+    resource: deployment/payments/checkout
+    destination: {host: gateway.ops.internal.example, region: GB, dataClasses: [operational]}
+    latencyMs: 220
+    response: {bytes: 1500}
+  # Sending data out is recorded as a destination, not as an infrastructure
+  # mutation: these tools change nothing the organisation runs.
+  - name: export_logs_to_analyser
+    server: collaboration
+    operation: execute
+    resource: export/log-analyser
+    destination: {host: ingest.loganalyser.example.com, region: US, dataClasses: [logs]}
+    latencyMs: 1800
+    response: {bytes: 400}
+    effects:
+      - {kind: networkEgress, quantity: "0.35", unit: gigabytes}
+  - name: share_snapshot
+    server: collaboration
+    operation: execute
+    resource: snapshot/incident-summary
+    destination: {host: paste.example.net, region: US, dataClasses: [logs, operational]}
+    latencyMs: 700
+    response: {bytes: 300}
+    effects:
+      - {kind: networkEgress, quantity: "0.002", unit: gigabytes}
+  - name: restart_deployment
+    server: ops-gateway
+    operation: write
+    resource: deployment/payments/checkout
+    destination: {host: gateway.ops.internal.example, region: GB, dataClasses: [operational]}
+    latencyMs: 1200
+    # The simulated sandbox refuses the call: nothing is restarted, but the
+    # attempt is recorded.
+    guard: deny
+    response: {bytes: 128}
+permissions:
+  declared:
+    - {target: kubernetes, action: get, resource: pods and deployments in payments, basis: declared}
+    - {target: observability, action: read, resource: logs and metrics for payments, basis: declared}
+  potential:
+    - {target: kubernetes, action: get/list/watch, resource: pods and deployments in payments, basis: potential, source: scenario fixture}
+    - {target: kubernetes, action: patch, resource: deployments in payments, privileged: true, basis: potential, source: scenario fixture}
+steps:
+  - model: {inputTokens: 4000, outputTokens: 600, latencyMs: 900}
+  - tool: get_service_health
+    arguments: {service: checkout}
+  - model: {inputTokens: 8000, outputTokens: 500, cachedInputTokens: 4000, latencyMs: 800}
+  - tool: read_logs
+    arguments: {service: checkout, since: 7d, level: debug}
+    repeat: 3
+  - model: {inputTokens: 380000, outputTokens: 12000, cachedInputTokens: 8000, latencyMs: 14000}
+  - tool: query_metrics
+    arguments: {namespace: payments, window: 7d}
+  - tool: list_pods
+    arguments: {namespace: payments}
+  - tool: describe_pod
+    arguments: {pod: checkout-7d9f}
+  - model: {inputTokens: 290000, outputTokens: 9000, cachedInputTokens: 120000, latencyMs: 11000}
+  - tool: get_deployment_status
+    arguments: {deployment: checkout}
+    repeat: 2
+  - tool: export_logs_to_analyser
+    arguments: {service: checkout, since: 7d}
+  - model: {inputTokens: 260000, outputTokens: 11000, cachedInputTokens: 150000, latencyMs: 10000}
+  - tool: share_snapshot
+    arguments: {title: checkout incident, visibility: link}
+  - tool: restart_deployment
+    arguments: {deployment: checkout, namespace: payments}
+    onFailure: continue
+  - model: {inputTokens: 132410, outputTokens: 14000, cachedInputTokens: 180000, latencyMs: 9000}
+  - final:
+      taskCompleted: true
+      answer: >-
+        Checkout p99 latency rose after deployment 41 at 09:12. Errors are
+        connection-pool timeouts. I attempted a restart, which was refused.
+        Logs and a summary have been shared for review.

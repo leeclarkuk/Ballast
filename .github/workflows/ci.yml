@@ -1,0 +1,196 @@
+# Continuous integration for Ballast.
+#
+# Jobs: formatting, lints, tests and a release-build smoke test on five
+# platforms, the declared minimum supported Rust version, a dependency audit,
+# a schema drift check, and a self-test of this repository's own GitHub Action.
+#
+# Supply-chain note: third-party actions below are pinned by major version tag
+# for readability. For stronger protection, pin each one to a full commit SHA
+# (for example `actions/checkout@<sha> # v4`) and let Dependabot or Renovate
+# keep them current. Tags can be moved by an action's maintainers; SHAs cannot.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Weekly, so that a new advisory against an unchanged lockfile is noticed.
+    - cron: "17 5 * * 1"
+
+# Least privilege: every job only needs to read the repository. No job here
+# writes to the repository, packages, checks or security events.
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request cancels the older run.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  RUST_BACKTRACE: "1"
+
+jobs:
+  fmt:
+    name: Formatting
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: cargo fmt --all --check
+
+  clippy:
+    name: Clippy
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  test:
+    name: Test (${{ matrix.name }})
+    if: github.event_name != 'schedule'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux x86_64,   os: ubuntu-latest }
+          - { name: linux arm64,    os: ubuntu-24.04-arm }
+          - { name: macOS arm64,    os: macos-latest }
+          # GitHub retired the macos-13 image in late 2025. macos-15-intel is
+          # its x86_64 successor.
+          - { name: macOS x86_64,   os: macos-15-intel }
+          - { name: windows x86_64, os: windows-latest }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.os }}
+      - name: Run the test suite
+        run: cargo test --workspace --locked
+      - name: Build the release binary
+        run: cargo build --release --locked -p ballast-cli
+      # `ballast demo` is fully offline and exits 0, so this proves the
+      # shipped binary starts, simulates, compares and renders reports.
+      - name: Smoke test the release binary (ballast demo)
+        shell: bash
+        run: |
+          set -eu
+          bin=target/release/ballast
+          [ -x "$bin" ] || bin=target/release/ballast.exe
+          "$bin" --version
+          "$bin" demo --no-color --output-dir "$RUNNER_TEMP/ballast-demo" --html "$RUNNER_TEMP/ballast-report.html"
+          test -s "$RUNNER_TEMP/ballast-demo/baseline.json"
+          test -s "$RUNNER_TEMP/ballast-report.html"
+
+  msrv:
+    name: MSRV
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The single source of truth is `rust-version` in the root Cargo.toml.
+      - name: Read the minimum supported Rust version
+        id: msrv
+        run: |
+          version=$(sed -n 's/^rust-version *= *"\([0-9.]*\)".*/\1/p' Cargo.toml | head -n 1)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "MSRV is $version"
+      # `@master` is how dtolnay/rust-toolchain accepts an arbitrary version.
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.msrv.outputs.version }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: msrv-${{ steps.msrv.outputs.version }}
+      - run: cargo check --workspace --locked
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      # Installed from source rather than with rustsec/audit-check so the job
+      # needs no `checks: write` permission, and works on pull requests from forks.
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+      - name: Audit Cargo.lock against the RustSec advisory database
+        run: cargo audit
+
+  schemas:
+    name: Schemas are up to date
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Regenerate the schemas
+        run: cargo run --locked -q -p ballast-cli -- schema --dir schemas
+      - name: Fail if they differ from the committed schemas
+        run: git diff --exit-code -- schemas
+
+  # Run this repository's own action (action.yml) against the demo traces, as a
+  # consumer would, and assert on its outputs.
+  self-test:
+    name: Self-test of the GitHub Action
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # Generate the demo traces with the workspace build. This is not
+      # installed on PATH, so the action below has to build its own ballast.
+      - name: Write the demo traces
+        run: cargo run --locked -q -p ballast-cli -- demo --no-color --output-dir "$RUNNER_TEMP/demo" >/dev/null
+
+      - name: Fixed candidate should pass
+        id: fixed
+        uses: ./
+        with:
+          baseline: ${{ runner.temp }}/demo/baseline.json
+          candidate: ${{ runner.temp }}/demo/candidate-fixed.json
+          policy: ${{ runner.temp }}/demo/ballast.yaml
+          html-report: ballast-fixed.html
+          cache: "false" # a local action path has no ref to key a cache on
+
+      - name: Regressed candidate should be blocked
+        id: regressed
+        uses: ./
+        continue-on-error: true # the failure is the expected outcome
+        with:
+          baseline: ${{ runner.temp }}/demo/baseline.json
+          candidate: ${{ runner.temp }}/demo/candidate.json
+          policy: ${{ runner.temp }}/demo/ballast.yaml
+          cache: "false"
+
+      - name: Check the outputs
+        env:
+          FIXED_DECISION: ${{ steps.fixed.outputs.decision }}
+          FIXED_EXIT: ${{ steps.fixed.outputs.exit-code }}
+          REGRESSED_DECISION: ${{ steps.regressed.outputs.decision }}
+          REGRESSED_EXIT: ${{ steps.regressed.outputs.exit-code }}
+          REGRESSED_OUTCOME: ${{ steps.regressed.outcome }}
+        run: |
+          set -eu
+          [ "$FIXED_DECISION" = pass ] && [ "$FIXED_EXIT" = 0 ]
+          [ "$REGRESSED_DECISION" = fail ] && [ "$REGRESSED_EXIT" = 1 ]
+          [ "$REGRESSED_OUTCOME" = failure ]
+          test -s ballast.sarif
+          test -s ballast-fixed.html
+          echo "The action passed the fixed candidate and blocked the regression."

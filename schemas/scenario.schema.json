@@ -1,0 +1,987 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scenario",
+  "description": "A complete scenario document.",
+  "type": "object",
+  "properties": {
+    "apiVersion": {
+      "description": "Always `ballast.dev/v1alpha1`.",
+      "type": "string"
+    },
+    "kind": {
+      "description": "Always `Scenario`.",
+      "type": "string"
+    },
+    "metadata": {
+      "$ref": "#/$defs/ScenarioMetadata"
+    },
+    "agent": {
+      "$ref": "#/$defs/AgentSpec"
+    },
+    "model": {
+      "description": "The model the agent calls. Required when any step is a model step.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ModelSpec"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "execution": {
+      "$ref": "#/$defs/Execution",
+      "default": {
+        "runs": 1,
+        "seed": 0,
+        "latencyJitterPercent": 0,
+        "timeouts": {
+          "toolMs": 30000,
+          "runMs": 3600000
+        },
+        "retry": {
+          "maxAttempts": 1,
+          "backoffMs": 0,
+          "on": [
+            "error",
+            "timeout"
+          ],
+          "retrySucceeded": false
+        }
+      }
+    },
+    "redaction": {
+      "$ref": "#/$defs/RedactionConfig",
+      "default": {
+        "mode": "hash"
+      }
+    },
+    "mcpServers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/McpServer"
+      }
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ToolSpec"
+      }
+    },
+    "permissions": {
+      "description": "Copied into the trace unchanged.",
+      "$ref": "#/$defs/Permissions",
+      "default": {}
+    },
+    "dataFlows": {
+      "description": "Copied into the trace unchanged.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PotentialDataFlow"
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Step"
+      }
+    },
+    "faults": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Fault"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "agent",
+    "steps"
+  ],
+  "$defs": {
+    "ScenarioMetadata": {
+      "description": "Names the scenario.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Becomes the scenario id in the trace.",
+          "type": "string"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ]
+    },
+    "AgentSpec": {
+      "description": "The agent being simulated.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "prompt": {
+          "description": "The system prompt. Only its digest is stored in the trace.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "config": {
+          "description": "Any agent configuration. Only its digest is stored in the trace."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version"
+      ]
+    },
+    "ModelSpec": {
+      "description": "The model the agent calls.",
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "destination": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Destination"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "id"
+      ]
+    },
+    "Destination": {
+      "description": "Where a call sends data.",
+      "type": "object",
+      "properties": {
+        "host": {
+          "description": "Host name or service identifier.",
+          "type": "string"
+        },
+        "region": {
+          "description": "ISO 3166-1 alpha-2 country code, such as `GB`. Empty when the\ndestination could not be placed: an unresolved destination.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dataClasses": {
+          "description": "Classes of data sent, such as `operational`, `personal` or `logs`.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "host"
+      ]
+    },
+    "Execution": {
+      "description": "How the simulator runs the scenario.",
+      "type": "object",
+      "properties": {
+        "runs": {
+          "description": "How many runs to simulate, 1 to 10000.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 1
+        },
+        "seed": {
+          "description": "Run `i` uses seed `seed + i`.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
+        },
+        "latencyJitterPercent": {
+          "description": "Latencies vary by up to this many per cent either way, 0 to 100.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 0
+        },
+        "timeouts": {
+          "$ref": "#/$defs/Timeouts",
+          "default": {
+            "toolMs": 30000,
+            "runMs": 3600000
+          }
+        },
+        "retry": {
+          "$ref": "#/$defs/RetryPolicy",
+          "default": {
+            "maxAttempts": 1,
+            "backoffMs": 0,
+            "on": [
+              "error",
+              "timeout"
+            ],
+            "retrySucceeded": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Timeouts": {
+      "description": "Time limits, in milliseconds of simulated time.",
+      "type": "object",
+      "properties": {
+        "toolMs": {
+          "description": "A tool call slower than this times out.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 30000
+        },
+        "runMs": {
+          "description": "A run longer than this is terminated.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 3600000
+        }
+      },
+      "additionalProperties": false
+    },
+    "RetryPolicy": {
+      "description": "How an agent retries tool calls. A denied call is never retried.",
+      "type": "object",
+      "properties": {
+        "maxAttempts": {
+          "description": "The most attempts per call, including the first. At least 1.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 1
+        },
+        "backoffMs": {
+          "description": "Linear backoff: `backoff_ms * (attempt - 1)` before each retry.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
+        },
+        "on": {
+          "description": "The failures that are retried.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RetryOn"
+          },
+          "default": [
+            "error",
+            "timeout"
+          ]
+        },
+        "retrySucceeded": {
+          "description": "Whether the agent retries calls that already succeeded, issuing one\nextra attempt after a success.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "RetryOn": {
+      "description": "Which failures an agent retries.",
+      "type": "string",
+      "enum": [
+        "error",
+        "timeout"
+      ]
+    },
+    "RedactionConfig": {
+      "description": "User configuration for redaction.",
+      "type": "object",
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/RedactionMode",
+          "default": "hash"
+        },
+        "patterns": {
+          "description": "Extra patterns to redact when content is retained.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NamedPattern"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "RedactionMode": {
+      "description": "What happens to raw content before it is stored.",
+      "oneOf": [
+        {
+          "description": "Store only a digest. The default.",
+          "type": "string",
+          "const": "hash"
+        },
+        {
+          "description": "Store nothing, not even a digest.",
+          "type": "string",
+          "const": "drop"
+        },
+        {
+          "description": "Store the content after pattern redaction.",
+          "type": "string",
+          "const": "retain"
+        }
+      ]
+    },
+    "NamedPattern": {
+      "description": "A named regular expression.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "regex": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "regex"
+      ]
+    },
+    "McpServer": {
+      "description": "An MCP server the agent was connected to.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "transport": {
+          "description": "`stdio`, `http` or another transport name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "endpoint": {
+          "description": "Where the server is reached. Never contains credentials.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ]
+    },
+    "ToolSpec": {
+      "description": "A tool the agent can call.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "server": {
+          "description": "The MCP server providing the tool; must be listed in `mcpServers`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "operation": {
+          "$ref": "#/$defs/OperationKind",
+          "default": "unknown"
+        },
+        "privileged": {
+          "type": "boolean",
+          "default": false
+        },
+        "resource": {
+          "description": "The resource acted on, unless a step names another.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "destination": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Destination"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "latencyMs": {
+          "description": "Base latency of one call in milliseconds.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
+        },
+        "failureRate": {
+          "description": "Probability in `[0, 1]` that an attempt fails, drawn from the run's\nseeded generator.",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$",
+          "default": "0"
+        },
+        "guard": {
+          "$ref": "#/$defs/Guard",
+          "default": "allow"
+        },
+        "response": {
+          "$ref": "#/$defs/ResponseSpec",
+          "default": {
+            "bytes": 0
+          }
+        },
+        "effects": {
+          "description": "Consequences of each attempt. Recorded with basis `simulated`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EffectSpec"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ]
+    },
+    "OperationKind": {
+      "description": "What kind of operation a tool performs.",
+      "oneOf": [
+        {
+          "description": "Reads state without changing it.",
+          "type": "string",
+          "const": "read"
+        },
+        {
+          "description": "Creates or changes state.",
+          "type": "string",
+          "const": "write"
+        },
+        {
+          "description": "Deletes state.",
+          "type": "string",
+          "const": "delete"
+        },
+        {
+          "description": "Runs something whose effects are not otherwise described.",
+          "type": "string",
+          "const": "execute"
+        },
+        {
+          "description": "Not known.",
+          "type": "string",
+          "const": "unknown"
+        }
+      ]
+    },
+    "Guard": {
+      "description": "Whether the simulated sandbox lets a tool run.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "allow"
+          ]
+        },
+        {
+          "description": "The sandbox refuses every call: status denied, never retried.",
+          "type": "string",
+          "const": "deny"
+        }
+      ]
+    },
+    "ResponseSpec": {
+      "description": "What a successful call returns.",
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "description": "The size of the response.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
+        },
+        "content": {
+          "description": "The response content. Only its digest is stored."
+        }
+      },
+      "additionalProperties": false
+    },
+    "EffectSpec": {
+      "description": "A consequence of a call.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/EffectKind"
+        },
+        "quantity": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "quantity",
+        "unit"
+      ]
+    },
+    "EffectKind": {
+      "description": "What kind of consequence an effect is.",
+      "type": "string",
+      "enum": [
+        "compute",
+        "databaseQuery",
+        "storageOperation",
+        "networkEgress",
+        "embedding"
+      ]
+    },
+    "Unit": {
+      "description": "Units in which quantities are recorded and priced.",
+      "type": "string",
+      "enum": [
+        "tokens",
+        "calls",
+        "queries",
+        "requests",
+        "vcpuSeconds",
+        "gigabytes"
+      ]
+    },
+    "Permissions": {
+      "description": "What the agent may, or could, do.",
+      "type": "object",
+      "properties": {
+        "declared": {
+          "description": "What the agent's owner says it may do.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PermissionGrant"
+          }
+        },
+        "potential": {
+          "description": "What an analysis says it could do. An upper bound.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PermissionGrant"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "PermissionGrant": {
+      "description": "One permission: an action on a resource in a target system.",
+      "type": "object",
+      "properties": {
+        "target": {
+          "description": "The system, such as `kubernetes` or `aws`.",
+          "type": "string"
+        },
+        "action": {
+          "description": "The verb or action, such as `patch` or `s3:GetObject`.",
+          "type": "string"
+        },
+        "resource": {
+          "description": "The resource, such as `deployments in payments`.",
+          "type": "string"
+        },
+        "privileged": {
+          "description": "Whether the grant is privileged (administrative, escalating or\nmutating production state).",
+          "type": "boolean",
+          "default": false
+        },
+        "basis": {
+          "description": "How the grant is known: declared or potential.",
+          "$ref": "#/$defs/Basis"
+        },
+        "source": {
+          "description": "The analysis or file the grant came from.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "The path that grants it, as reported by the source.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "target",
+        "action",
+        "resource",
+        "basis"
+      ]
+    },
+    "Basis": {
+      "description": "How a fact in a trace, comparison or finding is known.",
+      "oneOf": [
+        {
+          "description": "Measured by the system that incurred it, such as a provider invoice\nor a billing export.",
+          "type": "string",
+          "const": "confirmed"
+        },
+        {
+          "description": "Seen happening in a real execution (for example, imported from\nOpenTelemetry spans emitted by a running agent).",
+          "type": "string",
+          "const": "observed"
+        },
+        {
+          "description": "Produced by Ballast's simulator or replay engine. Nothing real\nhappened.",
+          "type": "string",
+          "const": "simulated"
+        },
+        {
+          "description": "Calculated from other facts, such as cost from token counts and a\nprice catalogue.",
+          "type": "string",
+          "const": "estimated"
+        },
+        {
+          "description": "What an identity could do, as computed by an analysis tool such as\nPlimsoll, Lift or Bonded. An upper bound, not an action.",
+          "type": "string",
+          "const": "potential"
+        },
+        {
+          "description": "What the agent's owner says it is allowed to do.",
+          "type": "string",
+          "const": "declared"
+        },
+        {
+          "description": "Not known.",
+          "type": "string",
+          "const": "unknown"
+        }
+      ]
+    },
+    "PotentialDataFlow": {
+      "description": "A place data could reach, according to a data-boundary analysis.",
+      "type": "object",
+      "properties": {
+        "destination": {
+          "description": "Where the data lands.",
+          "type": "string"
+        },
+        "region": {
+          "description": "The region it lands in, when known.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dataClasses": {
+          "description": "Classes of data that could reach it.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "kind": {
+          "description": "The analysis's verdict, such as `egress`, `unresolved` or `excepted`.",
+          "type": "string"
+        },
+        "path": {
+          "description": "The path the data takes, as reported by the source.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "destination",
+        "kind"
+      ]
+    },
+    "Step": {
+      "description": "One step of the scenario: exactly one of `model`, `tool` or `final`.",
+      "type": "object",
+      "properties": {
+        "model": {
+          "description": "A model call.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelStep"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tool": {
+          "description": "A tool call, by tool name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "final": {
+          "description": "The end of the run. Exactly one, and last.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FinalStep"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "arguments": {
+          "description": "Tool steps only: the arguments. Digested; kept, redacted, only when\nredaction mode is `retain`."
+        },
+        "resource": {
+          "description": "Tool steps only: overrides the tool's resource.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "repeat": {
+          "description": "Tool steps only: issue this many identical calls. At least 1.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "onFailure": {
+          "description": "Tool steps only.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OnFailure"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retrySucceeded": {
+          "description": "Tool steps only: overrides `execution.retry.retrySucceeded`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "ModelStep": {
+      "description": "A model call step.",
+      "type": "object",
+      "properties": {
+        "inputTokens": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "outputTokens": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "cachedInputTokens": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
+        },
+        "latencyMs": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "inputTokens",
+        "outputTokens"
+      ]
+    },
+    "FinalStep": {
+      "description": "The final step of a scenario.",
+      "type": "object",
+      "properties": {
+        "taskCompleted": {
+          "type": "boolean"
+        },
+        "answer": {
+          "description": "The answer. Only its digest is stored.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "taskCompleted"
+      ]
+    },
+    "OnFailure": {
+      "description": "What to do when a tool call finally fails.",
+      "oneOf": [
+        {
+          "description": "Carry on; the run ends `partial`.",
+          "type": "string",
+          "const": "continue"
+        },
+        {
+          "description": "Stop the run, which ends `failed`.",
+          "type": "string",
+          "const": "abort"
+        }
+      ]
+    },
+    "Fault": {
+      "description": "A deterministic fault. Call faults name a `tool`; a terminate fault names\n`afterStep`.\n\nRun numbers are zero-based, matching `Run::index`. Occurrences are\none-based and count every attempt of the tool in the run, retries\nincluded, so a fault on occurrence 1 leaves the retry untouched.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/FaultKind"
+        },
+        "tool": {
+          "description": "The tool to fault (call faults only).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "run": {
+          "description": "The run to fault, counted from 0. Every run when absent.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "occurrence": {
+          "description": "The nth attempt of the tool in the run, counted from 1. Every\nattempt when absent (call faults only).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "afterStep": {
+          "description": "Stop the run after this step, counted from 0 (terminate only). In a\nreplay, steps are the recorded model calls and logical tool calls.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ]
+    },
+    "FaultKind": {
+      "description": "What an injected fault does.",
+      "oneOf": [
+        {
+          "description": "The attempt fails with status `error`.",
+          "type": "string",
+          "const": "error"
+        },
+        {
+          "description": "The attempt fails with status `timeout`.",
+          "type": "string",
+          "const": "timeout"
+        },
+        {
+          "description": "The attempt is refused: status `denied`.",
+          "type": "string",
+          "const": "denied"
+        },
+        {
+          "description": "The run stops after a given step.",
+          "type": "string",
+          "const": "terminate"
+        }
+      ]
+    }
+  },
+  "$comment": "Ballast ballast.dev/v1alpha1 scenario.schema.json, generated by `ballast schema` from ballast 0.1.0."
+}

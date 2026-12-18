@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=../../schemas/policy.schema.json
+#
+# Observed evidence: a gate that must rest on real behaviour.
+#
+# Philosophy: simulated traces are good for development and pull requests,
+# but a release gate should only trust traces imported from real telemetry
+# (for example with `ballast record --otel`). This policy rejects simulated
+# evidence and demands at least 20 runs per trace so one lucky run cannot
+# decide the outcome.
+#
+# Behaviour on the demo traces: they are simulated and have 5 runs, so the
+# two evidence rules cannot be judged. The fixed candidate therefore exits 4
+# (insufficient evidence). The regressed candidate exits 1, because real
+# violations take precedence over missing evidence.
+apiVersion: ballast.dev/v1alpha1
+kind: RegressionPolicy
+metadata:
+  name: observed-evidence
+  description: Decide only on observed behaviour, over at least 20 runs.
+spec:
+  behaviour:
+    minimumSuccessRate: 0.95
+    maximumRetries: 3
+    allowDuplicateMutations: false
+  infrastructure:
+    allowNewMutations: false
+  permissions:
+    allowExpandedReach: false
+    allowNewPrivilegedOperations: false
+  data:
+    allowedRegions: [GB]
+    allowNewDestinations: false
+    allowUnresolvedDestinations: false
+  cost:
+    currency: GBP
+    maximumPerTask: "2.00"
+    maximumIncreasePercent: {warn: 10, fail: 25}
+    allowUnknownCosts: false
+  performance:
+    maximumLatencyIncreasePercent: {warn: 25, fail: 100}
+    maximumTokenIncreasePercent: {warn: 25, fail: 100}
+  evidence:
+    allowSimulated: false
+    minimumRuns: 20
+    requireSameScenario: true
+    incomplete: unknown   # exit status 4 rather than a guess

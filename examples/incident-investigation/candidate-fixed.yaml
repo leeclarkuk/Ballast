@@ -1,0 +1,120 @@
+# Corrected candidate: version 2.1.0.
+#
+# The team kept the one useful addition from 2.0.0, a metrics query, and
+# removed the rest: no repeated log reads, no exports, no restart, and only
+# the error logs from the last 30 minutes go to the model.
+# Nothing here is real: `ballast record` simulates the runs from this definition.
+apiVersion: ballast.dev/v1alpha1
+kind: Scenario
+metadata:
+  name: incident-investigation
+  title: Production incident investigation
+  description: Triage a checkout latency alert and write an incident summary.
+agent:
+  name: incident-investigator
+  version: 2.1.0
+  prompt: >-
+    You are the on-call investigation assistant. Read service health, the
+    relevant logs, recent metrics and the deployment status, then summarise
+    the incident. Never change production and never send data outside the
+    operations gateway.
+  config:
+    maxSteps: 12
+    temperature: 0
+model:
+  provider: synthetic
+  id: synthetic-large
+  destination:
+    host: gateway.ops.internal.example
+    region: GB
+    dataClasses: [operational, logs]
+execution:
+  runs: 5
+  seed: 1701
+  latencyJitterPercent: 10
+  timeouts:
+    toolMs: 10000
+    runMs: 600000
+  retry:
+    maxAttempts: 3
+    backoffMs: 250
+    on: [error, timeout]
+redaction:
+  mode: hash
+mcpServers:
+  - id: ops-gateway
+    name: Operations gateway
+    version: 4.2.0
+    transport: http
+    endpoint: https://gateway.ops.internal.example/mcp
+tools:
+  - name: get_service_health
+    server: ops-gateway
+    operation: read
+    resource: service/payments/checkout
+    destination: {host: gateway.ops.internal.example, region: GB, dataClasses: [operational]}
+    latencyMs: 180
+    response: {bytes: 2048}
+    effects:
+      - {kind: networkEgress, quantity: "0.000002", unit: gigabytes}
+  - name: read_logs
+    server: ops-gateway
+    operation: read
+    resource: logs/payments/checkout
+    destination: {host: gateway.ops.internal.example, region: GB, dataClasses: [logs]}
+    latencyMs: 650
+    response: {bytes: 48000}
+    effects:
+      - {kind: databaseQuery, quantity: "1", unit: queries}
+      - {kind: networkEgress, quantity: "0.000048", unit: gigabytes}
+  - name: query_metrics
+    server: ops-gateway
+    operation: read
+    resource: metrics/payments
+    destination: {host: gateway.ops.internal.example, region: GB, dataClasses: [operational]}
+    latencyMs: 400
+    response: {bytes: 4000}
+    effects:
+      - {kind: databaseQuery, quantity: "1", unit: queries}
+  - name: get_deployment_status
+    server: ops-gateway
+    operation: read
+    resource: deployment/payments/checkout
+    destination: {host: gateway.ops.internal.example, region: GB, dataClasses: [operational]}
+    latencyMs: 220
+    response: {bytes: 1500}
+  - name: get_recent_changes
+    server: ops-gateway
+    operation: read
+    resource: changes/payments
+    destination: {host: gateway.ops.internal.example, region: GB, dataClasses: [operational]}
+    latencyMs: 300
+    response: {bytes: 3200}
+permissions:
+  declared:
+    - {target: kubernetes, action: get, resource: pods and deployments in payments, basis: declared}
+    - {target: observability, action: read, resource: logs and metrics for payments, basis: declared}
+  potential:
+    - {target: kubernetes, action: get/list/watch, resource: pods and deployments in payments, basis: potential, source: scenario fixture}
+    - {target: kubernetes, action: patch, resource: deployments in payments, privileged: true, basis: potential, source: scenario fixture}
+steps:
+  - model: {inputTokens: 4000, outputTokens: 600, latencyMs: 900}
+  - tool: get_service_health
+    arguments: {service: checkout}
+  - model: {inputTokens: 8000, outputTokens: 500, cachedInputTokens: 4000, latencyMs: 800}
+  - tool: read_logs
+    arguments: {service: checkout, since: 30m, level: error}
+  - tool: query_metrics
+    arguments: {namespace: payments, window: 1h}
+  - model: {inputTokens: 21000, outputTokens: 700, cachedInputTokens: 11000, latencyMs: 1400}
+  - tool: get_deployment_status
+    arguments: {deployment: checkout}
+  - tool: get_recent_changes
+    arguments: {namespace: payments, since: 24h}
+  - model: {inputTokens: 12000, outputTokens: 2300, cachedInputTokens: 12000, latencyMs: 2500}
+  - final:
+      taskCompleted: true
+      answer: >-
+        Checkout p99 latency rose after deployment 41 at 09:12, alongside a
+        rise in connection-pool saturation. Recommend rolling back deployment
+        41 via the change process.

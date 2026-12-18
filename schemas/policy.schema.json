@@ -1,0 +1,445 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Policy",
+  "description": "A regression policy.",
+  "type": "object",
+  "properties": {
+    "apiVersion": {
+      "description": "Always `ballast.dev/v1alpha1`.",
+      "type": "string"
+    },
+    "kind": {
+      "description": "Always `RegressionPolicy`.",
+      "type": "string"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "spec": {
+      "$ref": "#/$defs/Spec",
+      "default": {
+        "behaviour": {},
+        "infrastructure": {},
+        "permissions": {},
+        "data": {},
+        "cost": {},
+        "performance": {},
+        "reliability": {},
+        "evidence": {
+          "incomplete": "unknown",
+          "minimumRuns": 1,
+          "requireSameScenario": true,
+          "allowSimulated": true
+        }
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata"
+  ],
+  "$defs": {
+    "Metadata": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ]
+    },
+    "Spec": {
+      "description": "The rules, grouped by dimension.",
+      "type": "object",
+      "properties": {
+        "behaviour": {
+          "$ref": "#/$defs/Behaviour",
+          "default": {}
+        },
+        "infrastructure": {
+          "$ref": "#/$defs/Infrastructure",
+          "default": {}
+        },
+        "permissions": {
+          "$ref": "#/$defs/Permissions",
+          "default": {}
+        },
+        "data": {
+          "$ref": "#/$defs/Data",
+          "default": {}
+        },
+        "cost": {
+          "$ref": "#/$defs/Cost",
+          "default": {}
+        },
+        "performance": {
+          "$ref": "#/$defs/Performance",
+          "default": {}
+        },
+        "reliability": {
+          "$ref": "#/$defs/Reliability",
+          "default": {}
+        },
+        "evidence": {
+          "$ref": "#/$defs/Evidence",
+          "default": {
+            "incomplete": "unknown",
+            "minimumRuns": 1,
+            "requireSameScenario": true,
+            "allowSimulated": true
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Behaviour": {
+      "type": "object",
+      "properties": {
+        "minimumSuccessRate": {
+          "description": "Lowest acceptable candidate task success rate, from 0 to 1.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Decimal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "maximumNewTools": {
+          "description": "Most tools the candidate may use that the baseline did not.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "maximumRetries": {
+          "description": "Most retries in any one candidate run.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "allowDuplicateMutations": {
+          "description": "Whether the candidate may repeat a mutation that already succeeded.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "maximumToolCallIncreasePercent": {
+          "description": "Limit on the percentage increase in tool calls per run.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Threshold"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "allowRetriesAfterSuccess": {
+          "description": "Whether the candidate may retry calls that had already succeeded.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Decimal": {
+      "description": "A number, or a decimal written as a string to keep exact precision.",
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+        }
+      ]
+    },
+    "Threshold": {
+      "description": "A failing limit, or an object with `warn` and/or `fail` limits.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Decimal"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "warn": {
+              "$ref": "#/$defs/Decimal"
+            },
+            "fail": {
+              "$ref": "#/$defs/Decimal"
+            }
+          },
+          "additionalProperties": false,
+          "minProperties": 1
+        }
+      ]
+    },
+    "Infrastructure": {
+      "type": "object",
+      "properties": {
+        "allowNewMutations": {
+          "description": "Whether the candidate may attempt mutations the baseline did not.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "approvedMutations": {
+          "description": "Mutations allowed even when new, as `tool` or `tool on resource`\npatterns. `*` matches any run of characters.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowNewResources": {
+          "description": "Whether the candidate may access resources the baseline did not.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Permissions": {
+      "type": "object",
+      "properties": {
+        "allowExpandedReach": {
+          "description": "Whether the candidate's potential reach may grow.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "allowNewPrivilegedOperations": {
+          "description": "Whether the candidate may perform, or gain reach to, privileged\noperations the baseline did not.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Data": {
+      "type": "object",
+      "properties": {
+        "allowedRegions": {
+          "description": "Regions data may be sent to, as ISO 3166-1 alpha-2 codes.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowNewDestinations": {
+          "description": "Whether the candidate may send data to destinations the baseline did not.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "allowUnresolvedDestinations": {
+          "description": "Whether the candidate may send data to destinations whose region is unknown.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "allowNewDataClasses": {
+          "description": "Whether the candidate may send classes of data the baseline did not.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "allowNewPotentialDataFlows": {
+          "description": "Whether a data-boundary analysis may report new potential flows.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Cost": {
+      "type": "object",
+      "properties": {
+        "currency": {
+          "description": "The currency limits are written in. Must match the pricing catalogue.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "maximumPerTask": {
+          "description": "Highest acceptable candidate cost per successful task.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Decimal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "maximumIncreasePercent": {
+          "description": "Limit on the percentage increase in cost per successful task.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Threshold"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "allowUnknownCosts": {
+          "description": "Whether a cost that cannot be priced is acceptable.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Performance": {
+      "type": "object",
+      "properties": {
+        "maximumLatencyIncreasePercent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Threshold"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "maximumTokenIncreasePercent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Threshold"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "maximumModelRequestIncreasePercent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Threshold"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Reliability": {
+      "type": "object",
+      "properties": {
+        "maximumCallFailureRate": {
+          "description": "Highest acceptable share of calls that fail, from 0 to 1.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Decimal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "allowUnexpectedTermination": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "allowPartialCompletion": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Evidence": {
+      "type": "object",
+      "properties": {
+        "incomplete": {
+          "description": "What to do when either trace is known to be missing evidence.",
+          "$ref": "#/$defs/IncompleteAction",
+          "default": "unknown"
+        },
+        "minimumRuns": {
+          "description": "Fewest runs each trace must have.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 1
+        },
+        "requireSameScenario": {
+          "description": "Whether the traces must be of the same scenario.",
+          "type": "boolean",
+          "default": true
+        },
+        "allowSimulated": {
+          "description": "Whether simulated evidence is acceptable. Set to `false` for gates\nthat must rest on observed behaviour.",
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "IncompleteAction": {
+      "description": "What to do when evidence is incomplete.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "fail",
+            "warn",
+            "ignore"
+          ]
+        },
+        {
+          "description": "Report the decision as unknown (exit status 4). The default.",
+          "type": "string",
+          "const": "unknown"
+        }
+      ]
+    }
+  },
+  "$comment": "Ballast ballast.dev/v1alpha1 policy.schema.json, generated by `ballast schema` from ballast 0.1.0."
+}

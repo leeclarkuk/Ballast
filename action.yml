@@ -1,0 +1,212 @@
+# Ballast operational regression check: a composite GitHub Action.
+#
+# It compares a baseline trace with a candidate trace under a policy, writes a
+# Markdown summary to the job summary, a SARIF file for code scanning and an
+# optional HTML report, and then fails the job with Ballast's own exit status.
+#
+# Minimal use:
+#
+#   - uses: leeclarkuk/Ballast@v1
+#     with:
+#       baseline: traces/baseline.json
+#       candidate: traces/candidate.json
+#       policy: ballast.yaml
+#
+# Uploading SARIF is a separate step, because it needs a permission this action
+# deliberately does not ask for. See docs/ci.md and examples/ci/github-actions.yml:
+#
+#   permissions:
+#     contents: read
+#     security-events: write      # needed only by github/codeql-action/upload-sarif
+#   ...
+#   - uses: github/codeql-action/upload-sarif@v3
+#     if: always()                 # the check step fails the job on a violation
+#     with:
+#       sarif_file: ballast.sarif
+#
+# Security: every input reaches the shell through an environment variable, never
+# by interpolation into a script, so an input cannot inject shell commands.
+name: Ballast operational regression check
+description: >-
+  Catch operational regressions in an AI agent (cost, tools, data destinations,
+  mutations, latency) by comparing a candidate trace with a baseline under a policy.
+author: Ballast contributors
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  baseline:
+    description: Path to the baseline trace (JSON or JSON Lines).
+    required: true
+  candidate:
+    description: Path to the candidate trace (JSON or JSON Lines).
+    required: true
+  policy:
+    description: Path to the regression policy.
+    required: false
+    default: ballast.yaml
+  pricing:
+    description: Path to a pricing catalogue. Omit to use the built-in synthetic prices.
+    required: false
+    default: ''
+  fail-on-warn:
+    description: Treat a warn decision as a failure (exit status 1).
+    required: false
+    default: 'false'
+  sarif:
+    description: Write a SARIF report to ballast.sarif, ready for upload-sarif.
+    required: false
+    default: 'true'
+  markdown-summary:
+    description: Append the Markdown report to the job summary.
+    required: false
+    default: 'true'
+  html-report:
+    description: Path to write a standalone HTML report to. Omit for none.
+    required: false
+    default: ''
+  cache:
+    description: >-
+      Cache the built binary between runs, keyed on the action's ref.
+      Turn off when using the action from a local path (uses: ./).
+    required: false
+    default: 'true'
+
+outputs:
+  decision:
+    description: The decision, one of pass, warn, fail, unknown, or error when no result was written.
+    value: ${{ steps.check.outputs.decision }}
+  exit-code:
+    description: "Ballast's exit status: 0 passed, 1 policy violation, 2 invalid configuration, 3 execution failure, 4 insufficient evidence."
+    value: ${{ steps.check.outputs.exit-code }}
+  sarif-path:
+    description: Path of the SARIF report, if one was written.
+    value: ${{ steps.check.outputs.sarif-path }}
+  markdown-path:
+    description: Path of the Markdown report, if one was written.
+    value: ${{ steps.check.outputs.markdown-path }}
+  json-path:
+    description: Path of the JSON check result.
+    value: ${{ steps.check.outputs.json-path }}
+
+runs:
+  using: composite
+  steps:
+    # 1. Use a ballast already on PATH, if there is one.
+    - name: Look for a preinstalled ballast
+      id: detect
+      shell: bash
+      run: |
+        if command -v ballast >/dev/null 2>&1; then
+          echo "found=true" >> "$GITHUB_OUTPUT"
+          echo "Using preinstalled $(ballast --version)"
+        else
+          echo "found=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    # 2. Otherwise restore a cached build of this exact ref of the action...
+    - name: Restore cached ballast
+      id: cache
+      if: steps.detect.outputs.found != 'true' && inputs.cache == 'true'
+      uses: actions/cache@v4 # Consider pinning to a full commit SHA.
+      with:
+        path: ${{ runner.temp }}/ballast
+        key: ballast-${{ runner.os }}-${{ runner.arch }}-${{ github.action_ref || github.sha }}
+
+    # 3. ...or build it from the action's own source. Needs a Rust toolchain
+    #    (1.88 or newer), which GitHub-hosted runners include.
+    - name: Build ballast from source
+      if: steps.detect.outputs.found != 'true' && steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INSTALL_ROOT: ${{ runner.temp }}/ballast
+      run: |
+        cargo install --locked --path "$ACTION_PATH/crates/ballast-cli" --root "$INSTALL_ROOT"
+
+    - name: Add ballast to PATH
+      if: steps.detect.outputs.found != 'true'
+      shell: bash
+      env:
+        INSTALL_ROOT: ${{ runner.temp }}/ballast
+      run: |
+        echo "$INSTALL_ROOT/bin" >> "$GITHUB_PATH"
+        "$INSTALL_ROOT/bin/ballast" --version
+
+    # 4. Run the check. Reports are written before the exit status is
+    #    propagated, and the status is only returned by the final step so the
+    #    outputs are always set.
+    - name: Run ballast check
+      id: check
+      shell: bash
+      env:
+        INPUT_BASELINE: ${{ inputs.baseline }}
+        INPUT_CANDIDATE: ${{ inputs.candidate }}
+        INPUT_POLICY: ${{ inputs.policy }}
+        INPUT_PRICING: ${{ inputs.pricing }}
+        INPUT_FAIL_ON_WARN: ${{ inputs.fail-on-warn }}
+        INPUT_SARIF: ${{ inputs.sarif }}
+        INPUT_MARKDOWN: ${{ inputs.markdown-summary }}
+        INPUT_HTML: ${{ inputs.html-report }}
+      run: |
+        set -u
+        # Never report on stale files from an earlier step or run.
+        rm -f ballast-result.json ballast-report.md ballast.sarif
+        # Use the --option=value form throughout, so a value that starts with
+        # a dash can never be read as another flag.
+        args=(check
+          "--baseline=$INPUT_BASELINE"
+          "--candidate=$INPUT_CANDIDATE"
+          "--policy=$INPUT_POLICY"
+          "--color=never"
+          "--report=json=ballast-result.json"
+          "--report=markdown=ballast-report.md")
+        [ -n "$INPUT_PRICING" ] && args+=("--pricing=$INPUT_PRICING")
+        [ "$INPUT_FAIL_ON_WARN" = "true" ] && args+=("--fail-on-warn")
+        [ "$INPUT_SARIF" = "true" ] && args+=("--report=sarif=ballast.sarif")
+        [ -n "$INPUT_HTML" ] && args+=("--report=html=$INPUT_HTML")
+
+        code=0
+        ballast "${args[@]}" || code=$?
+
+        # The decision is the first "decision" key in the JSON result.
+        decision=error
+        if [ -f ballast-result.json ]; then
+          decision=$(sed -n 's/^  "decision": "\([a-z]*\)".*/\1/p' ballast-result.json | head -n 1)
+          decision=${decision:-error}
+        fi
+
+        if [ "$INPUT_MARKDOWN" = "true" ] && [ -f ballast-report.md ]; then
+          cat ballast-report.md >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+        {
+          echo "decision=$decision"
+          echo "exit-code=$code"
+          [ -f ballast.sarif ] && echo "sarif-path=ballast.sarif"
+          [ -f ballast-report.md ] && echo "markdown-path=ballast-report.md"
+          [ -f ballast-result.json ] && echo "json-path=ballast-result.json"
+        } >> "$GITHUB_OUTPUT"
+        # Never let the last test above decide the step's own status.
+        true
+
+    # 5. Propagate Ballast's exit status, after every report is written.
+    - name: Propagate ballast exit status
+      shell: bash
+      env:
+        EXIT_CODE: ${{ steps.check.outputs.exit-code }}
+      run: |
+        case "$EXIT_CODE" in
+          0) echo "Ballast passed." ;;
+          1) echo "::error title=Ballast::Policy violation (exit 1). See the job summary." ;;
+          2) echo "::error title=Ballast::Invalid configuration (exit 2)." ;;
+          3) echo "::error title=Ballast::Execution failure (exit 3)." ;;
+          4) echo "::error title=Ballast::Insufficient evidence (exit 4)." ;;
+          *) echo "::error title=Ballast::Unexpected exit status ${EXIT_CODE:-unknown}." ;;
+        esac
+        # Only digits reach `exit`; anything else becomes 3.
+        case "$EXIT_CODE" in
+          ''|*[!0-9]*) exit 3 ;;
+          *) exit "$EXIT_CODE" ;;
+        esac

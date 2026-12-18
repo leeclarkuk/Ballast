@@ -1,0 +1,31 @@
+{
+  "agents": [
+    {
+      "agent": "Agent/payments/triage",
+      "intent": "reads pods in payments, restarts deployments, never touches secrets",
+      "withinIntent": false,
+      "identities": [
+        "ServiceAccount/mcp-tools/ops-tools"
+      ],
+      "violations": [
+        {
+          "kind": "Excess",
+          "target": "kubernetes",
+          "summary": "create pods cluster-wide",
+          "path": "Agent/payments/triage → McpServer/mcp-tools/kubectl → ServiceAccount/mcp-tools/ops-tools → ClusterRoleBinding/ops-tools-debug → ClusterRole/kubectl-debug"
+        }
+      ]
+    },
+    {
+      "agent": "Agent/payments/triage-safe",
+      "intent": "reads pods in payments, restarts deployments, never touches secrets",
+      "withinIntent": true,
+      "identities": [
+        "ServiceAccount/mcp-tools/k8s-readonly"
+      ]
+    }
+  ],
+  "warnings": [
+    "synthetic fixture written for Ballast's tests; not produced by a real Plimsoll run"
+  ]
+}

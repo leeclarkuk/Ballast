@@ -1,0 +1,35 @@
+---
+source: crates/ballast-report/tests/render.rs
+assertion_line: 43
+expression: s
+---
+
+  BALLAST  ·  Production incident investigation
+
+                         Baseline  Candidate
+  Agent version          1.0.0     2.0.0
+  Task completed         Yes       Yes
+  Tool calls             4         12
+  External destinations  1         3
+  Resource mutations     0         1
+  Estimated cost         £0.18     £3.42
+  Tokens                 1,200     9,800
+  Latency                2.4 s     2.4 s
+
+  CHANGES
+
+  Tool calls per run      4 calls      →  12 calls     +8 calls (+200%)
+  Estimated cost per run  £0.18        →  £3.42        +£3.24 (+1800%)
+  Resource mutations      0 resources  →  1 resources  +1 resources (baseline is zero)
+  p95 latency             unknown      →  4.3 s        unknown (baseline has too few samples)
+
+  added destination: paste.example.com (US)
+  added mutated resource: deployment/payments/checkout
+  added potential permission: k8s:deployments/restart (namespace payments)
+  removed tool: legacy_lookup
+
+  Evidence: simulated (no real model or tool was called).
+
+  Caveats
+    · Both traces are simulated; no real model or tool was called.
+    · Prices come from a synthetic catalogue and are not real.

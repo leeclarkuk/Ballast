@@ -1,0 +1,102 @@
+# Ballast in a GitHub Actions workflow: copy this to .github/workflows/ballast.yml.
+#
+# On every pull request it:
+#   1. records a baseline trace (the agent on main) and a candidate trace (this branch);
+#   2. runs the Ballast action, which writes a job summary, a SARIF file and an HTML report;
+#   3. uploads the SARIF file to code scanning       (optional: needs security-events: write);
+#   4. uploads the HTML report as a build artefact;
+#   5. posts the Markdown report as a sticky PR comment (optional: needs pull-requests: write).
+#
+# Replace leeclarkuk/Ballast with the repository that hosts Ballast, and pin it to a
+# release tag or, better, a full commit SHA.
+name: Ballast
+
+on:
+  pull_request:
+
+# Start from nothing and grant per job, only what that job needs.
+permissions: {}
+
+jobs:
+  ballast:
+    name: Operational regression check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read           # check out the code
+      security-events: write   # optional: upload-sarif (code scanning)
+      pull-requests: write     # optional: the sticky comment below
+    steps:
+      - uses: actions/checkout@v4
+
+      # The action can build ballast itself, but recording traces needs the
+      # binary first. Installing it here puts it on PATH; the action then
+      # detects it and skips its own build.
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install ballast
+        run: cargo install --locked --git https://github.com/leeclarkuk/Ballast --branch main ballast-cli  # pin to a release tag once one is published
+
+      # Evidence. Here the traces are simulated from scenario files kept in the
+      # repository: one for the agent as it is on main, one for this branch.
+      # To judge real behaviour instead, import telemetry with
+      # `ballast record --otel spans.json` and set `allowSimulated: false`.
+      - name: Record the baseline and the candidate
+        env:
+          BASELINE_SCENARIO: scenarios/baseline.yaml
+          CANDIDATE_SCENARIO: scenarios/candidate.yaml
+        run: |
+          mkdir -p traces
+          ballast record --scenario "$BASELINE_SCENARIO"  --output traces/baseline.json
+          ballast record --scenario "$CANDIDATE_SCENARIO" --output traces/candidate.json
+
+      # The decision. The step fails the job on a violation (exit 1), invalid
+      # configuration (2), execution failure (3) or insufficient evidence (4),
+      # but only after every report has been written.
+      - name: Ballast check
+        id: ballast
+        uses: leeclarkuk/Ballast@v1
+        with:
+          baseline: traces/baseline.json
+          candidate: traces/candidate.json
+          policy: ballast.yaml
+          # pricing: pricing/catalogue.yaml
+          # fail-on-warn: "true"
+          html-report: ballast-report.html
+
+      # `if: always()` matters in every step below: without it they are skipped
+      # exactly when the check fails, which is when you most want them.
+
+      # Optional: show findings as code-scanning alerts. Needs GitHub code
+      # scanning (free for public repositories; GitHub Advanced Security for
+      # private ones). Pull requests from forks get a read-only token, so
+      # this step is skipped for them.
+      - name: Upload SARIF
+        if: always() && hashFiles('ballast.sarif') != '' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: ballast.sarif
+          category: ballast
+
+      - name: Upload the HTML report
+        if: always() && hashFiles('ballast-report.html') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ballast-report
+          path: ballast-report.html
+          retention-days: 14
+
+      # Optional: one comment per pull request, updated in place on every push.
+      # Skipped for forks, whose token cannot write comments.
+      - name: Comment on the pull request
+        if: always() && hashFiles('ballast-report.md') != '' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: ballast
+          path: ballast-report.md
+
+      # Optional: act on the outputs yourself.
+      - name: Explain the outcome
+        if: always()
+        env:
+          DECISION: ${{ steps.ballast.outputs.decision }}
+          EXIT_CODE: ${{ steps.ballast.outputs.exit-code }}
+        run: echo "Ballast decision is $DECISION (exit status $EXIT_CODE)"

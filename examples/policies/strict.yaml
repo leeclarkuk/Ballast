@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=../../schemas/policy.schema.json
+#
+# Strict: for agents that touch production, money or personal data.
+#
+# Philosophy: nothing new is allowed without a human decision. Any new tool,
+# mutation, destination, data class or privilege fails the gate, and small
+# increases in cost, latency and tokens are blocked rather than noted.
+#
+# Behaviour on the incident-investigation demo traces: the regressed
+# candidate fails (exit 1) on many rules. Even the fixed candidate fails
+# (exit 1): it adds one new tool and reads one new resource (metrics/payments),
+# both forbidden here. That is the point of a strict policy: a harmless-looking
+# change still needs a person to approve it, for example by widening the
+# policy deliberately.
+apiVersion: ballast.dev/v1alpha1
+kind: RegressionPolicy
+metadata:
+  name: strict
+  description: Block any new capability, destination or privilege, and any sizeable cost increase.
+spec:
+  behaviour:
+    minimumSuccessRate: 1
+    maximumNewTools: 0
+    maximumRetries: 1
+    allowDuplicateMutations: false
+    allowRetriesAfterSuccess: false
+    # Fail rather than warn: a 25% rise in tool calls is already a change of behaviour.
+    maximumToolCallIncreasePercent: 25
+  infrastructure:
+    allowNewMutations: false
+    allowNewResources: false
+    # approvedMutations: ["restart_deployment on deployment/payments/*"]   # add reviewed exceptions here
+  permissions:
+    allowExpandedReach: false
+    allowNewPrivilegedOperations: false
+  data:
+    allowedRegions: [GB]
+    allowNewDestinations: false
+    allowUnresolvedDestinations: false
+    allowNewDataClasses: false
+    allowNewPotentialDataFlows: false
+  cost:
+    currency: GBP
+    maximumPerTask: "1.00"
+    maximumIncreasePercent: 5
+    allowUnknownCosts: false
+  performance:
+    maximumLatencyIncreasePercent: 20
+    maximumTokenIncreasePercent: 20
+    maximumModelRequestIncreasePercent: 20
+  reliability:
+    maximumCallFailureRate: 0.02
+    allowUnexpectedTermination: false
+    allowPartialCompletion: false
+  evidence:
+    # Missing evidence is a failure, not a shrug.
+    incomplete: fail
+    minimumRuns: 5
+    requireSameScenario: true

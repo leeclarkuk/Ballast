@@ -1,0 +1,35 @@
+# EXAMPLE ONLY. Every price below is invented (synthetic) so that this file
+# can ship with Ballast. Copy it and replace each price with the prices from
+# your own contract before relying on any cost figure. Anything you leave out
+# is reported as unpriced; Ballast never treats a missing price as zero.
+apiVersion: ballast.dev/v1alpha1
+kind: PricingCatalogue
+metadata:
+  name: example-usd
+  version: "2026-12"
+  source: "Invented example prices in USD. Replace with your contracted prices."
+  synthetic: true
+  effectiveDate: "2026-12-01"
+currency: USD
+models:
+  - provider: example
+    model: example-model
+    inputPerMillion: "3.00"
+    outputPerMillion: "15.00"
+    cachedInputPerMillion: "0.30"
+embeddings:
+  - provider: example
+    model: example-embed
+    perMillion: "0.12"
+# No wildcard ("*") tool entry: tools not listed here are reported as unpriced.
+tools:
+  - name: search_documents
+    perCall: "0.0015"
+compute:
+  perVcpuSecond: "0.000015"
+databaseQueries:
+  perQuery: "0.000005"
+storageOperations:
+  perThousandRequests: "0.0005"
+networkTransfer:
+  perGigabyte: "0.09"

@@ -1,0 +1,24 @@
+[package]
+name = "ballast-diff"
+description = "Operational regression comparison engine for Ballast"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+ballast-core.workspace = true
+rust_decimal.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ballast-cost.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+ballast-replay.workspace = true
+
+[lints]
+workspace = true

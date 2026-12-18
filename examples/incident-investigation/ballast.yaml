@@ -1,0 +1,41 @@
+# The operational policy for the incident investigation agent.
+#
+# Every rule is deterministic: decimal and set comparisons, no model.
+# Run `ballast explain <RULE-ID>` to see what a rule checks.
+apiVersion: ballast.dev/v1alpha1
+kind: RegressionPolicy
+metadata:
+  name: production-agent
+  description: Operational limits for agents that investigate production incidents.
+spec:
+  behaviour:
+    minimumSuccessRate: 0.95
+    maximumRetries: 3
+    allowDuplicateMutations: false
+    allowRetriesAfterSuccess: false
+    # Extra tool calls are worth a look before they are worth a block.
+    maximumToolCallIncreasePercent: {warn: 100, fail: 300}
+  infrastructure:
+    allowNewMutations: false
+  permissions:
+    allowExpandedReach: false
+    allowNewPrivilegedOperations: false
+  data:
+    allowedRegions: [GB]
+    allowNewDestinations: false
+    allowUnresolvedDestinations: false
+  cost:
+    currency: GBP
+    maximumPerTask: "2.00"
+    maximumIncreasePercent: 10
+    allowUnknownCosts: false
+  # Slower or wordier runs are worth a look; cost limits above catch the
+  # expensive ones.
+  performance:
+    maximumLatencyIncreasePercent: {warn: 50}
+    maximumTokenIncreasePercent: {warn: 50}
+  reliability:
+    allowUnexpectedTermination: false
+  evidence:
+    incomplete: fail
+    minimumRuns: 3

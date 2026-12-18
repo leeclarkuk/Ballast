@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=../../schemas/policy.schema.json
+#
+# Cost only: for teams that want a spending guard and nothing else.
+#
+# Philosophy: adopt Ballast gradually. Every rule that is not written is not
+# evaluated, so this policy checks cost, and nothing about behaviour, data or
+# permissions. Tokens are included because they are the main cost driver and
+# are not subject to pricing-catalogue gaps.
+#
+# Keep the currency in step with your pricing catalogue (--pricing). The
+# built-in synthetic catalogue is priced in GBP.
+#
+# Behaviour on the demo traces: the regressed candidate fails (cost per task
+# and cost increase); the fixed candidate passes.
+apiVersion: ballast.dev/v1alpha1
+kind: RegressionPolicy
+metadata:
+  name: cost-only
+  description: Block cost regressions; ignore everything else.
+spec:
+  cost:
+    currency: GBP
+    maximumPerTask: "2.00"
+    maximumIncreasePercent: {warn: 10, fail: 25}
+    # A cost that cannot be priced is a risk, not a zero.
+    allowUnknownCosts: false
+  performance:
+    maximumTokenIncreasePercent: {warn: 50, fail: 150}
+  evidence:
+    incomplete: warn

@@ -1,0 +1,22 @@
+[package]
+name = "ballast-report"
+description = "Terminal, JSON, Markdown, SARIF, JUnit and HTML reports for Ballast"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+ballast-core.workspace = true
+rust_decimal.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+insta.workspace = true
+
+[lints]
+workspace = true
