@@ -118,7 +118,8 @@ maximumLatencyIncreasePercent: {warn: 50}  # warn above 50%, never fail
 - `warn` must not exceed `fail`.
 - Numbers can be YAML numbers or quoted decimal strings. Quote them (`"2.00"`) to keep exact precision.
 - A decrease always passes.
-- The percentage is `(candidate − baseline) / baseline × 100`, rounded to two decimal places.
+- The percentage is `(candidate − baseline) / baseline × 100`, computed at full precision and compared exactly. Reports round it to one decimal place for display, so a 10.004% increase fails a limit of 10 and is shown as +10%.
+- Limits must be zero or more; a negative limit is rejected.
 - If the baseline value is zero and the candidate's is not, a percentage is not defined. The rule then fails if a `fail` level is set, and warns if only `warn` is set.
 - If either value is unknown (for example because a cost could not be priced), the finding is `unknown`.
 
@@ -140,14 +141,15 @@ maximumLatencyIncreasePercent: {warn: 50}  # warn above 50%, never fail
 ### Infrastructure and permissions
 
 - `allowNewMutations: false` fails on any state-changing call (`write` or `delete`) that the baseline did not make. A call counts if it was attempted, whatever its status, so a mutation that the sandbox denied still counts. In the demo, the restart is denied and the rule still fails.
+- A new operation whose effect is not declared (`execute`, or no operation at all) may change state, so it gives `unknown` rather than a pass, unless `approvedMutations` lists it. Declare each tool's `operation` as `read`, `write` or `delete` to settle it. A scenario with an undeclared operation also lists `toolCall.operation` as missing evidence.
 - `approvedMutations` lists mutations that may be new. Each entry is a tool name or a `tool on resource` pattern, where `*` matches any run of characters. A new mutation that matches is allowed and noted in the finding.
-- `allowExpandedReach` and `allowNewPrivilegedOperations` read `potential` permissions attached from Plimsoll or Lift. If neither trace carries any potential permissions, `allowExpandedReach: false` gives `unknown`, because reach cannot be assessed without an analysis. Attach one with `ballast record --plimsoll …`.
+- `allowExpandedReach` and `allowNewPrivilegedOperations` read `potential` permissions attached from Plimsoll or Lift. If either trace lacks a reach analysis, `allowExpandedReach: false` gives `unknown`, because an absent analysis is not evidence of unchanged reach. The same applies to new privileged grants under `allowNewPrivilegedOperations`; observed privileged calls are still judged without an analysis. Attach an analysis to both traces with `ballast record --plimsoll …` or `--lift …`, or declare `permissions.potential` in the scenario.
 - `allowNewPrivilegedOperations` also fails on newly privileged potential grants.
 
 ### Data governance
 
 - `allowedRegions` takes ISO 3166-1 alpha-2 codes (case-insensitive). It fails if the candidate sent data to any destination whose region is known and not in the list. Destinations with no known region are not assessed here; `allowUnresolvedDestinations: false` (`BAL-DAT-003`) covers them.
-- `allowNewDestinations`, `allowNewDataClasses` and `allowNewPotentialDataFlows` fail on anything the candidate has that the baseline did not.
+- `allowNewDestinations`, `allowNewDataClasses` and `allowNewPotentialDataFlows` fail on anything the candidate has that the baseline did not. `allowNewPotentialDataFlows` needs a data-boundary analysis on both traces (Bonded output, or `dataFlows` in the scenario); without one it gives `unknown`.
 - Model calls count as destinations when the scenario or trace records one for the model.
 
 ### Evidence

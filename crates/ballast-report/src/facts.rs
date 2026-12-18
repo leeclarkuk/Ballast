@@ -43,11 +43,14 @@ pub(crate) struct Counts {
     pub warn: usize,
     pub unknown: usize,
     pub fail: usize,
+    /// Whether any rule other than the evidence rules was evaluated.
+    pub operational: bool,
 }
 
 pub(crate) fn counts(result: &CheckResult) -> Counts {
     let mut c = Counts::default();
     for f in &result.findings {
+        c.operational |= !f.id.starts_with("BAL-EVD-");
         match f.decision {
             Decision::Pass => c.pass += 1,
             Decision::Warn => c.warn += 1,
@@ -497,7 +500,13 @@ fn violated(counts: Counts) -> String {
         ));
     }
     if parts.is_empty() {
-        parts.push("The candidate met every operational policy.".into());
+        if counts.operational {
+            parts.push("The candidate met every operational policy.".into());
+        } else {
+            parts.push(
+                "No operational rules are configured, so only the evidence was checked.".into(),
+            );
+        }
     }
     parts.join(" ")
 }

@@ -1551,12 +1551,19 @@ fn the_overall_decision_is_the_worst_finding() {
             .starts_with("Deployment blocked: 1 policy failed")
     );
 
-    // Nothing wrong → pass.
+    // An empty policy passes, but says that nothing operational was checked.
     let r = check(&p("{}"), None, cmp(&calls(10))).unwrap();
     assert_eq!(r.decision, Pass);
     assert_eq!(
         r.summary.headline,
-        "Deployment allowed: all 3 policies passed."
+        "Deployment allowed: all 3 policies passed. No operational rules are configured: only the evidence was checked."
+    );
+    // With an operational rule configured, the plain headline.
+    let r = check(&p("behaviour: {maximumRetries: 3}"), None, cmp(&calls(10))).unwrap();
+    assert_eq!(r.decision, Pass);
+    assert_eq!(
+        r.summary.headline,
+        "Deployment allowed: all 4 policies passed."
     );
 }
 
@@ -1827,5 +1834,104 @@ fn glob_matches_literally_except_for_star() {
             want,
             "glob_match({pattern:?}, {text:?})"
         );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Findings from the outside review of the policy defaults
+
+fn with_gap(mut t: Trace, gap: &str) -> Trace {
+    t.completeness.missing.insert(gap.to_string());
+    t
+}
+
+#[test]
+fn unobserved_retries_make_retry_rules_unknown_not_the_whole_evidence() {
+    // OpenTelemetry imports cannot mark retries. No retries recorded is not
+    // evidence of no retries, so the retry rules are unknown...
+    let b = with_gap(calls(2), "call.attempt");
+    let c = with_gap(calls(2), "call.attempt");
+    assert_eq!(
+        verdict("behaviour: {maximumRetries: 3}", &b, &c, "BAL-BEH-003"),
+        Unknown
+    );
+    assert_eq!(
+        verdict(
+            "behaviour: {allowRetriesAfterSuccess: false}",
+            &b,
+            &c,
+            "BAL-BEH-006"
+        ),
+        Unknown
+    );
+    // ...but the gap does not make the whole evidence incomplete, so a gate
+    // on observed traces can pass when no retry rule is configured.
+    assert_eq!(
+        verdict("evidence: {incomplete: fail}", &b, &c, "BAL-EVD-001"),
+        Pass
+    );
+    // Other gaps still count.
+    let c = with_gap(c, "toolCall.destination");
+    assert_eq!(
+        verdict("evidence: {incomplete: fail}", &b, &c, "BAL-EVD-001"),
+        Fail
+    );
+}
+
+#[test]
+fn a_new_operation_with_an_undeclared_effect_is_unknown_not_safe() {
+    let spec = "infrastructure: {allowNewMutations: false}";
+    for op in [OperationKind::Execute, OperationKind::Unknown] {
+        let c = one(vec![tool("run_shell").op(op).on("host/1")]);
+        let f = finding(spec, &empty(), &c, "BAL-INF-001");
+        assert_eq!(f.decision, Unknown, "{op:?}");
+        assert!(f.explanation.contains("run_shell"), "{}", f.explanation);
+    }
+    // Approved operations pass; a declared read never needed approval.
+    let c = one(vec![
+        tool("run_shell").op(OperationKind::Execute).on("host/1"),
+    ]);
+    assert_eq!(
+        verdict(
+            "infrastructure: {allowNewMutations: false, approvedMutations: [run_shell]}",
+            &empty(),
+            &c,
+            "BAL-INF-001"
+        ),
+        Pass
+    );
+    assert_eq!(
+        verdict(spec, &empty(), &one(vec![tool("lookup")]), "BAL-INF-001"),
+        Pass
+    );
+    // A real mutation still fails, whatever else is unclassified.
+    let c = one(vec![
+        tool("run_shell").op(OperationKind::Execute),
+        tool("restart").write().on("deployment/x"),
+    ]);
+    assert_eq!(verdict(spec, &empty(), &c, "BAL-INF-001"), Fail);
+}
+
+#[test]
+fn privileged_reach_on_one_side_only_is_unknown() {
+    let spec = "permissions: {allowNewPrivilegedOperations: false}";
+    let c = with_reach(empty(), vec![grant("k8s", "patch", "deployments", true)]);
+    assert_eq!(verdict(spec, &empty(), &c, "BAL-PRM-002"), Unknown);
+    // An observed privileged call still fails without any reach analysis.
+    let sudo = one(vec![tool("sudo").privileged().on("node/1")]);
+    assert_eq!(verdict(spec, &empty(), &sudo, "BAL-PRM-002"), Fail);
+}
+
+#[test]
+fn negative_increase_limits_are_rejected() {
+    for body in [
+        "cost: {maximumIncreasePercent: -50}",
+        "performance: {maximumLatencyIncreasePercent: {warn: -1, fail: 10}}",
+    ] {
+        let text = format!(
+            "apiVersion: ballast.dev/v1alpha1\nkind: RegressionPolicy\nmetadata: {{name: t}}\nspec:\n  {body}\n"
+        );
+        let e = Policy::parse(&text, "t").expect_err(body);
+        assert!(e.to_string().contains("negative"), "{e}");
     }
 }

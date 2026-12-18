@@ -269,9 +269,11 @@ pub struct RecordArgs {
     /// For --otel: the agent's version, if the spans do not carry gen_ai.agent.version.
     #[arg(long, requires = "otel")]
     agent_version: Option<String>,
-    /// For --otel: the scenario identifier to record.
-    #[arg(long, requires = "otel", default_value = "imported")]
-    scenario_id: String,
+    /// For --otel: the scenario the spans record, such as
+    /// incident-investigation. Required, so that traces of different tasks
+    /// are never compared as if they were the same.
+    #[arg(long, requires = "otel")]
+    scenario_id: Option<String>,
     /// For --otel: the most spans to read.
     #[arg(long, requires = "otel", value_name = "N")]
     max_spans: Option<usize>,
@@ -334,7 +336,7 @@ pub fn record(ctx: &Ctx, a: RecordArgs) -> Result<ExitStatus> {
             ("--agent-name", a.agent_name.is_some()),
             ("--agent-version", a.agent_version.is_some()),
             ("--region-map", !a.region_map.is_empty()),
-            ("--scenario-id", a.scenario_id != "imported"),
+            ("--scenario-id", a.scenario_id.is_some()),
             ("--max-spans", a.max_spans.is_some()),
         ];
         if let Some((flag, _)) = otel_only.iter().find(|(_, set)| *set) {
@@ -354,7 +356,13 @@ pub fn record(ctx: &Ctx, a: RecordArgs) -> Result<ExitStatus> {
         let options = ballast_integrations::otel::OtelOptions {
             agent_name: a.agent_name.clone(),
             agent_version: a.agent_version.clone(),
-            scenario: a.scenario_id.clone(),
+            scenario: a.scenario_id.clone().ok_or_else(|| {
+                Error::invalid(
+                    "--otel",
+                    "no --scenario-id given",
+                    "name the task the spans record, such as --scenario-id incident-investigation; baseline and candidate must use the same one",
+                )
+            })?,
             region_map: pairs(&a.region_map, "--region-map")?
                 .into_iter()
                 .collect::<BTreeMap<_, _>>(),

@@ -8,7 +8,12 @@
 # does not block unless you pass --fail-on-warn.
 #
 # Behaviour on the demo traces: the regressed candidate is blocked (exit 1);
-# the fixed candidate passes, possibly with warnings.
+# the fixed candidate passes.
+#
+# Reach rules (allowExpandedReach, allowNewPrivilegedOperations' grant half)
+# compare a reach analysis attached to both traces: Plimsoll or Lift output
+# (`ballast record --plimsoll …` / `--lift …`) or `permissions.potential` in
+# the scenario. Without one they report unknown (exit 4), never a pass.
 apiVersion: ballast.dev/v1alpha1
 kind: RegressionPolicy
 metadata:

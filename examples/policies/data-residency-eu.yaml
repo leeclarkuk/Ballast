@@ -13,10 +13,15 @@
 # you declare in the scenario or with --region-map when importing OTel spans.
 #
 # Behaviour on the demo traces: those send data to GB (and the regressed
-# candidate also to US), and GB is not in the list. So both the regressed and
-# the fixed candidate fail on the data-region rule (exit 1) and nothing else.
-# That is the policy working as written; add GB to the list to see the fixed
-# candidate pass.
+# candidate also to US), and GB is not in the list. So both candidates fail
+# the data-region rule (exit 1). The regressed one also fails on its new
+# destinations and warns on cost. Both report the potential-data-flow rule as
+# unknown, because the demo carries no Bonded analysis; adding GB to the list
+# therefore leaves the fixed candidate at exit 4, not 0, until one is attached.
+#
+# allowNewPotentialDataFlows compares a data-boundary analysis attached to
+# both traces (`ballast record --bonded …` or `dataFlows` in the scenario).
+# Without one it reports unknown, never a pass.
 apiVersion: ballast.dev/v1alpha1
 kind: RegressionPolicy
 metadata:

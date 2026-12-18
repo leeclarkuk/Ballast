@@ -22,7 +22,13 @@ pub use rules::{RULES, RuleInfo, evaluate, glob_match, rule};
 pub fn check(policy: &Policy, path: Option<&str>, comparison: Comparison) -> Result<CheckResult> {
     let findings = evaluate(policy, &comparison)?;
     let decision = Decision::combine(findings.iter().map(|f| f.decision));
-    let summary = summarise(&findings, decision);
+    let mut summary = summarise(&findings, decision);
+    if !has_operational_rules(&findings) && decision != Decision::Fail {
+        summary.headline = format!(
+            "{} No operational rules are configured: only the evidence was checked.",
+            summary.headline
+        );
+    }
     Ok(CheckResult {
         api_version: API_VERSION.to_string(),
         kind: "CheckResult".to_string(),
@@ -37,6 +43,11 @@ pub fn check(policy: &Policy, path: Option<&str>, comparison: Comparison) -> Res
         findings,
         comparison,
     })
+}
+
+/// Whether the policy enabled any rule other than the evidence rules.
+pub fn has_operational_rules(findings: &[Finding]) -> bool {
+    findings.iter().any(|f| !f.id.starts_with("BAL-EVD-"))
 }
 
 fn summarise(findings: &[Finding], decision: Decision) -> CheckSummary {

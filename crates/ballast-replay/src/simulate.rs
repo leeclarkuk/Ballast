@@ -109,7 +109,16 @@ pub fn simulate(scenario: &Scenario) -> Result<Trace> {
         data_flows: scenario.data_flows.clone(),
         runs,
         completeness: Completeness {
-            missing: BTreeSet::new(),
+            // A tool with no declared operation may or may not change state.
+            missing: if scenario
+                .tools
+                .iter()
+                .any(|t| t.operation == ballast_core::trace::OperationKind::Unknown)
+            {
+                BTreeSet::from(["toolCall.operation".to_string()])
+            } else {
+                BTreeSet::new()
+            },
             notes: vec![format!(
                 "Simulated from scenario {}.",
                 scenario.metadata.name

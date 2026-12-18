@@ -26,7 +26,7 @@ set -eu
 BALLAST_BIN=${BALLAST_BIN:-ballast}
 BASELINE_SCENARIO=${BASELINE_SCENARIO:-examples/incident-investigation/baseline.yaml}
 CANDIDATE_SCENARIO=${CANDIDATE_SCENARIO:-examples/incident-investigation/candidate.yaml}
-POLICY=${POLICY:-ballast.yaml}
+POLICY=${POLICY:-examples/incident-investigation/ballast.yaml}
 PRICING=${PRICING:-}
 OUT_DIR=${OUT_DIR:-ballast-out}
 FAIL_ON_WARN=${FAIL_ON_WARN:-0}
@@ -79,7 +79,9 @@ status=0
 
 # 4. Say what happened.
 echo
-echo "Reports written to $OUT_DIR/: report.md report.html ballast.sarif junit.xml"
+case "$status" in
+  0|1|4) echo "Reports written to $OUT_DIR/: report.md report.html ballast.sarif junit.xml" ;;
+esac
 case "$status" in
   0) echo "Ballast: PASSED. The candidate is within policy." ;;
   1) echo "Ballast: BLOCKED. The candidate violates the policy; see $OUT_DIR/report.md." ;;

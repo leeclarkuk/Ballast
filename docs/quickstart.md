@@ -184,6 +184,7 @@ These work on every command:
 | `--max-input-bytes BYTES` | Largest input file read |
 | `--max-runs N` | Most runs in one trace |
 | `--max-events-per-run N` | Most events in one run |
+| `--max-total-events N` | Most events in one trace, across all runs (default 20,000,000); scenarios are checked against it before they are simulated |
 
 Errors always say what failed and, where Ballast can tell, how to correct it:
 

@@ -11,7 +11,17 @@
 # (exit 1): it adds one new tool and reads one new resource (metrics/payments),
 # both forbidden here. That is the point of a strict policy: a harmless-looking
 # change still needs a person to approve it, for example by widening the
-# policy deliberately.
+# policy deliberately. Both also report the potential-data-flow rule as
+# unknown, because the demo carries no Bonded analysis.
+#
+# Reach rules (allowExpandedReach, allowNewPrivilegedOperations' grant half)
+# compare a reach analysis attached to both traces: Plimsoll or Lift output
+# (`ballast record --plimsoll …` / `--lift …`) or `permissions.potential` in
+# the scenario. Without one they report unknown (exit 4), never a pass.
+#
+# allowNewPotentialDataFlows compares a data-boundary analysis attached to
+# both traces (`ballast record --bonded …` or `dataFlows` in the scenario).
+# Without one it reports unknown, never a pass.
 apiVersion: ballast.dev/v1alpha1
 kind: RegressionPolicy
 metadata:

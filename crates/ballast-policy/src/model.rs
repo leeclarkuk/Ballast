@@ -442,6 +442,18 @@ impl Policy {
             ),
         ] {
             if let Some(t) = t
+                && [t.warn, t.fail]
+                    .iter()
+                    .flatten()
+                    .any(|v| v.is_sign_negative())
+            {
+                return Err(Error::invalid(
+                    context,
+                    format!("{field} is negative"),
+                    "limits on increases must be zero or more; a decrease always passes",
+                ));
+            }
+            if let Some(t) = t
                 && let (Some(w), Some(f)) = (t.warn, t.fail)
                 && w > f
             {

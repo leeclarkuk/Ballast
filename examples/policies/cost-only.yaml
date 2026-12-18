@@ -10,8 +10,8 @@
 # Keep the currency in step with your pricing catalogue (--pricing). The
 # built-in synthetic catalogue is priced in GBP.
 #
-# Behaviour on the demo traces: the regressed candidate fails (cost per task
-# and cost increase); the fixed candidate passes.
+# Behaviour on the demo traces: the regressed candidate fails (cost per task,
+# cost increase and token increase); the fixed candidate passes.
 apiVersion: ballast.dev/v1alpha1
 kind: RegressionPolicy
 metadata:

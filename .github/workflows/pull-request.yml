@@ -12,6 +12,10 @@
 # A pull request that makes the corrected candidate fail its policy, or that
 # breaks recording, checking or reporting, fails this check.
 #
+# The policy and the baseline scenario are read from the target branch, not
+# from the pull request, so a pull request cannot weaken its own gate. Only
+# the candidate comes from the pull request.
+#
 # Pull requests from forks get a read-only token, so they skip the comment and
 # the SARIF upload but still run the check.
 name: Pull request gate
@@ -47,11 +51,24 @@ jobs:
           cargo build --release --locked -p ballast-cli
           echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
 
+      # The gate's terms come from the target branch: the pull request may
+      # change the candidate, but not the policy or the baseline it is
+      # judged against.
+      - name: Take the policy and baseline from the target branch
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -eu
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          mkdir -p "$RUNNER_TEMP/base"
+          git show "FETCH_HEAD:examples/incident-investigation/ballast.yaml" > "$RUNNER_TEMP/base/ballast.yaml"
+          git show "FETCH_HEAD:examples/incident-investigation/baseline.yaml" > "$RUNNER_TEMP/base/baseline.yaml"
+
       - name: Record the baseline and the candidate
         run: |
           set -eu
           mkdir -p "$RUNNER_TEMP/traces"
-          ballast record --scenario examples/incident-investigation/baseline.yaml \
+          ballast record --scenario "$RUNNER_TEMP/base/baseline.yaml" \
             --output "$RUNNER_TEMP/traces/baseline.json" \
             --label "commit=$GITHUB_SHA"
           ballast record --scenario examples/incident-investigation/candidate-fixed.yaml \
@@ -65,7 +82,7 @@ jobs:
         with:
           baseline: ${{ runner.temp }}/traces/baseline.json
           candidate: ${{ runner.temp }}/traces/candidate.json
-          policy: examples/incident-investigation/ballast.yaml
+          policy: ${{ runner.temp }}/base/ballast.yaml
           html-report: ballast-report.html
           cache: "false" # ballast is already on PATH
 

@@ -1261,6 +1261,7 @@ fn record_imports_otel_spans_and_they_compare() {
             .args(["record", "--otel"])
             .arg(fixture(&format!("otel-{side}.json")))
             .args(["--output", &format!("{side}.json")])
+            .args(["--scenario-id", "payments-triage"])
             .output()
             .unwrap();
         assert!(out.status.success(), "{side}: {}", stderr_of(&out));
@@ -1281,6 +1282,18 @@ fn record_imports_otel_spans_and_they_compare() {
     assert!(out.status.success(), "{}", stderr_of(&out));
     let v: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(v["kind"], "Comparison");
+}
+
+#[test]
+fn otel_import_requires_a_scenario_id() {
+    let d = TempDir::new().unwrap();
+    ballast_in(d.path())
+        .args(["record", "--otel"])
+        .arg(fixture("otel-baseline.json"))
+        .args(["--output", "o.json"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("--scenario-id"));
 }
 
 #[test]

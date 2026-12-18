@@ -12,6 +12,15 @@
 # two evidence rules cannot be judged. The fixed candidate therefore exits 4
 # (insufficient evidence). The regressed candidate exits 1, because real
 # violations take precedence over missing evidence.
+#
+# Imported telemetry cannot show retries, so any retry rule reports unknown on
+# it; this policy has none. That gap does not count against
+# `evidence.incomplete`.
+#
+# Reach rules (allowExpandedReach, allowNewPrivilegedOperations' grant half)
+# compare a reach analysis attached to both traces: Plimsoll or Lift output
+# (`ballast record --plimsoll …` / `--lift …`) or `permissions.potential` in
+# the scenario. Without one they report unknown (exit 4), never a pass.
 apiVersion: ballast.dev/v1alpha1
 kind: RegressionPolicy
 metadata:

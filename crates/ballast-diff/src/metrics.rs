@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ballast_core::compare::{DestinationUse, LatencyStats, Metrics, TimelineEntry};
 use ballast_core::evidence::Basis;
-use ballast_core::trace::{CallStatus, Event, RunStatus, Trace};
+use ballast_core::trace::{CallStatus, Event, OperationKind, RunStatus, Trace};
 use rust_decimal::Decimal;
 
 /// Percentiles are reported only with at least this many runs. Fewer
@@ -119,6 +119,13 @@ pub fn metrics(trace: &Trace) -> Metrics {
                             m.resources_mutated.insert(r.to_string());
                         }
                         m.mutating_operations
+                            .insert(operation_label(&tc.tool, resource));
+                    }
+                    if matches!(
+                        tc.operation,
+                        OperationKind::Execute | OperationKind::Unknown
+                    ) {
+                        m.unclassified_operations
                             .insert(operation_label(&tc.tool, resource));
                     }
                     if tc.privileged {

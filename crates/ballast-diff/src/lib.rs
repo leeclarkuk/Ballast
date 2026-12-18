@@ -549,6 +549,33 @@ fn set_changes(baseline: &Trace, candidate: &Trace, bm: &Metrics, cm: &Metrics) 
         ));
     }
 
+    // Operations whose effect is not declared.
+    let (added, _) = set_diff(&bm.unclassified_operations, &cm.unclassified_operations);
+    for op in added {
+        let ev = find_event(candidate, Side::Candidate, |e| match e {
+            Event::ToolCall(tc)
+                if !tc.is_mutation()
+                    && &operation_label(&tc.tool, tc.resource.as_deref()) == op =>
+            {
+                Some(format!(
+                    "{} ran with an undeclared effect ({} operation, {})",
+                    tc.tool,
+                    tc.operation.label(),
+                    tc.status.label()
+                ))
+            }
+            _ => None,
+        });
+        out.push(simple_change(
+            "unclassifiedOperation",
+            Category::Infrastructure,
+            ChangeKind::Added,
+            op,
+            None,
+            ev,
+        ));
+    }
+
     // Resources accessed.
     let (added, _) = set_diff(&bm.resources_accessed, &cm.resources_accessed);
     for r in added {

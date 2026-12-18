@@ -148,6 +148,11 @@ pub struct Metrics {
     /// Mutations attempted, as `tool on resource` (or the tool alone when
     /// no resource is recorded).
     pub mutating_operations: BTreeSet<String>,
+    /// Operations whose effect is not declared (`execute` or `unknown`), as
+    /// `tool on resource`. They may change state, so the mutation rule
+    /// cannot pass them as safe.
+    #[serde(default)]
+    pub unclassified_operations: BTreeSet<String>,
     /// Privileged operations attempted, as `tool on resource`.
     pub privileged_operations: BTreeSet<String>,
     /// Keys of declared permission grants.

@@ -158,8 +158,18 @@ for each exit status, and exits with Ballast's status. Configure it with
 environment variables such as `POLICY`, `BASELINE_SCENARIO`,
 `CANDIDATE_SCENARIO` and `OUT_DIR`; its header lists them all.
 
+From a checkout of this repository it runs on the example agent as it is:
+
 ```sh
-POLICY=ballast.yaml OUT_DIR=ballast-out sh examples/ci/generic.sh
+OUT_DIR=ballast-out sh examples/ci/generic.sh
+```
+
+In your own project, created with `ballast init`, point it at your files:
+
+```sh
+POLICY=ballast.yaml BASELINE_SCENARIO=scenarios/baseline.yaml \
+CANDIDATE_SCENARIO=scenarios/candidate.yaml OUT_DIR=ballast-out \
+sh path/to/generic.sh
 ```
 
 Then publish `ballast-out/junit.xml` with your system's JUnit plugin and keep
@@ -208,7 +218,7 @@ the YAML language server (adjust the relative path):
 - **Cargo dependencies.** For your own Rust builds, `Swatinem/rust-cache`
   (GitHub) or a `cache:` block over `.cargo` and `target` (GitLab) removes most
   of the compile time.
-- **Skipping the build entirely.** Install a release binary with a pinned
+- **Skipping the build entirely.** Install a release binary (from the [releases page](https://github.com/leeclarkuk/Ballast/releases)) with a pinned
   checksum onto `PATH`; the action then uses it.
 
 Ballast never uses the network. `--offline` records that intent in your

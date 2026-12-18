@@ -10,6 +10,15 @@ All notable changes to Ballast are recorded here. The format follows [Keep a Cha
 
 ### Changed
 
+- From the outside review of the documentation and policy defaults:
+  - A new operation whose effect is not declared (`execute` or unknown) makes `BAL-INF-001` unknown instead of passing, and a scenario with an undeclared operation lists `toolCall.operation` as missing.
+  - Retries that cannot be observed (`call.attempt`) make the retry rules unknown, and no longer count against `spec.evidence.incomplete`, so a gate on imported telemetry can pass.
+  - `BAL-PRM-002` is unknown when only one trace carries a reach analysis.
+  - A policy with no operational rules says so in its decision.
+  - Negative percentage limits are rejected.
+  - `ballast record --otel` requires `--scenario-id`.
+  - The pull-request gate and the GitHub Actions example take the policy and baseline from the target branch, so a change cannot weaken its own gate.
+  - Example policies say which rules need a reach or data-boundary analysis, and their comments match their behaviour; the generic CI script runs with its defaults.
 - Plimsoll grants name the hop that grants them as `reached via …`; the reached resource is in the grant's summary.
 - The OpenTelemetry importer reads cache-write tokens (also under the pre-v0.1.0 name), notes that they are priced at the input rate, and treats usage as unknown when cache reads exceed input tokens.
 

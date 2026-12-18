@@ -1,7 +1,8 @@
 # Ballast in a GitHub Actions workflow: copy this to .github/workflows/ballast.yml.
 #
 # On every pull request it:
-#   1. records a baseline trace (the agent on main) and a candidate trace (this branch);
+#   1. records a baseline trace from the agent's scenario on the target branch
+#      and a candidate trace from this branch's version of it;
 #   2. runs the Ballast action, which writes a job summary, a SARIF file and an HTML report;
 #   3. uploads the SARIF file to code scanning       (optional: needs security-events: write);
 #   4. uploads the HTML report as a build artefact;
@@ -37,18 +38,33 @@ jobs:
       - name: Install ballast
         run: cargo install --locked --git https://github.com/leeclarkuk/Ballast --tag v0.1.0 ballast-cli
 
-      # Evidence. Here the traces are simulated from scenario files kept in the
-      # repository: one for the agent as it is on main, one for this branch.
-      # To judge real behaviour instead, import telemetry with
-      # `ballast record --otel spans.json` and set `allowSimulated: false`.
+      # The gate's terms come from the target branch. The pull request may
+      # change the agent, but it must not be able to change the policy or the
+      # baseline it is judged against. Protect both with CODEOWNERS as well.
+      - name: Take the policy and baseline from the target branch
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          SCENARIO: scenarios/agent.yaml
+        run: |
+          set -eu
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          mkdir -p base
+          git show "FETCH_HEAD:ballast.yaml" > base/ballast.yaml
+          git show "FETCH_HEAD:$SCENARIO" > base/agent.yaml
+
+      # Evidence. Here the traces are simulated from the agent's scenario file:
+      # the target branch's version is the baseline, this branch's the
+      # candidate. To judge real behaviour instead, import telemetry with
+      # `ballast record --otel spans.json --scenario-id …` and set
+      # `allowSimulated: false`.
       - name: Record the baseline and the candidate
         env:
-          BASELINE_SCENARIO: scenarios/baseline.yaml
-          CANDIDATE_SCENARIO: scenarios/candidate.yaml
+          SCENARIO: scenarios/agent.yaml
         run: |
+          set -eu
           mkdir -p traces
-          ballast record --scenario "$BASELINE_SCENARIO"  --output traces/baseline.json
-          ballast record --scenario "$CANDIDATE_SCENARIO" --output traces/candidate.json
+          ballast record --scenario base/agent.yaml --output traces/baseline.json
+          ballast record --scenario "$SCENARIO"     --output traces/candidate.json
 
       # The decision. The step fails the job on a violation (exit 1), invalid
       # configuration (2), execution failure (3) or insufficient evidence (4),
@@ -59,7 +75,7 @@ jobs:
         with:
           baseline: traces/baseline.json
           candidate: traces/candidate.json
-          policy: ballast.yaml
+          policy: base/ballast.yaml
           # pricing: pricing/catalogue.yaml
           # fail-on-warn: "true"
           html-report: ballast-report.html

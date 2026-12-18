@@ -36,7 +36,7 @@ Everything below exists and is covered by tests (480 passing at the time of writ
 | Confirming the cached-token handling in the OTel importer | Done. Confirmed against the specification and real instrumentation output; see [integrations.md](integrations.md#cached-tokens) |
 | Limit options | Done. `--max-spans` and `--max-total-events` added; every limit error names a real option |
 | Published binaries | Done. [v0.1.0](https://github.com/leeclarkuk/Ballast/releases/tag/v0.1.0) for five platforms. Not published to crates.io |
-| Outside review of the documentation and policy defaults | In progress |
+| Outside review of the documentation and policy defaults | Done. Findings fixed, with regression tests for the policy changes |
 
 ## Phase 3: knowing more (not started)
 

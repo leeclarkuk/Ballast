@@ -17,6 +17,9 @@ spec:
     maximumToolCallIncreasePercent: {warn: 100, fail: 300}
   infrastructure:
     allowNewMutations: false
+  # Reach rules compare a reach analysis attached to both traces. The demo
+  # scenarios declare one (permissions.potential); for your own agent attach
+  # Plimsoll or Lift output, or these rules report unknown (exit 4).
   permissions:
     allowExpandedReach: false
     allowNewPrivilegedOperations: false

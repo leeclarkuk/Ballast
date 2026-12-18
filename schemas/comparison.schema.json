@@ -452,6 +452,15 @@
             "type": "string"
           }
         },
+        "unclassifiedOperations": {
+          "description": "Operations whose effect is not declared (`execute` or `unknown`), as\n`tool on resource`. They may change state, so the mutation rule\ncannot pass them as safe.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
         "privilegedOperations": {
           "description": "Privileged operations attempted, as `tool on resource`.",
           "type": "array",

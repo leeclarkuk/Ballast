@@ -100,7 +100,7 @@ Ballast compares the baseline and candidate across six dimensions, and checks th
 | Reliability | Call failure rate, unexpected termination, partial completion | `BAL-REL-001` to `BAL-REL-003` |
 | Evidence | Completeness, number of runs, comparable scenarios, whether simulated evidence is acceptable | `BAL-EVD-001` to `BAL-EVD-004` |
 
-There are 28 rules. Each is enabled by one field in the policy, except the evidence rules, which always run with safe defaults. Run `ballast explain` to list them, or read [docs/policies.md](docs/policies.md).
+There are 28 rules. Each is enabled by one field in the policy. The exceptions are the evidence rules: BAL-EVD-001 to BAL-EVD-003 run by default, with safe defaults, and BAL-EVD-004 runs when `allowSimulated` is `false`. A policy with no other rules says so: its decision reads that only the evidence was checked. Run `ballast explain` to list them, or read [docs/policies.md](docs/policies.md).
 
 ## The evidence model
 
@@ -164,6 +164,12 @@ The exit statuses are a stable interface.
 ## Continuous integration
 
 Ballast runs offline and returns its decision as an exit status, so it fits any CI system. See [docs/ci.md](docs/ci.md) for pipeline recipes, [action.yml](action.yml) for the GitHub Action and [examples/ci/](examples/ci/) for complete workflows. Ready-made policies are in [examples/policies/](examples/policies/).
+
+### Using it in a pipeline
+
+- **Where the baseline comes from.** Take the baseline, and the policy, from the branch you are merging into, never from the change being checked; otherwise a change can weaken its own gate. The bundled [GitHub Actions example](examples/ci/github-actions.yml) and this repository's own [pull-request gate](.github/workflows/pull-request.yml) do exactly that. Protect the policy with CODEOWNERS as well.
+- **Reach and data-flow rules need an analysis.** `allowExpandedReach` and `allowNewPotentialDataFlows` compare analyses attached to both traces. The demo's scenarios declare one by hand (`permissions.potential`); your own will give `unknown` until you attach Plimsoll, Lift or Bonded output, or declare it. Leave the rules out until you can.
+- **Real telemetry cannot show retries.** Traces imported from OpenTelemetry make the retry rules `unknown`, because GenAI spans do not mark retries. Every other rule works on them, and the evidence gate is not affected.
 
 ## Integrations
 

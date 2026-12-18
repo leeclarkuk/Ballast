@@ -120,7 +120,7 @@ Command: `ballast record --otel FILE --output trace.json`, with `--agent-name`, 
 
 The input is OTLP/JSON: the JSON encoding of an `ExportTraceServiceRequest` (`resourceSpans[].scopeSpans[].spans[]`), as written by the OpenTelemetry Collector's file exporter or an OTLP/HTTP JSON endpoint. A file with one request per line is also accepted. Identifiers are hex strings; timestamps and 64-bit integers can be decimal strings or numbers.
 
-**OTLP/protobuf is not read.** Export OTLP/JSON. Duplicate spans (same `traceId` and `spanId`) are ignored and counted in a completeness note. The import is limited to 100,000 spans, and fails with an error beyond that. This limit has no command-line option yet.
+**OTLP/protobuf is not read.** Export OTLP/JSON. Duplicate spans (same `traceId` and `spanId`) are ignored and counted in a completeness note. The import is limited to 100,000 spans by default, and fails with an error beyond that; raise the limit with `--max-spans`. Every import needs `--scenario-id`, so that traces of different tasks are never compared as if they were the same.
 
 ### Conventions status
 

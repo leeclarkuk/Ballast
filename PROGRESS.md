@@ -6,7 +6,7 @@ Statuses used below: **Done** (exists and is tested or verified as stated), **In
 
 ## Phase 1: the core tool
 
-All done. At the time of writing `cargo test --workspace` passes (480 tests) and `cargo clippy --workspace --all-targets` is clean.
+All done. At the time of writing `cargo test --workspace` passes (525 tests) and `cargo clippy --workspace --all-targets` is clean.
 
 | Item | Status | Notes |
 |---|---|---|
@@ -47,7 +47,7 @@ All done. At the time of writing `cargo test --workspace` passes (480 tests) and
 | Adapters against real upstream output | Done | Real Plimsoll, Bonded and Lift output and spans from the real OpenTelemetry OpenAI instrumentation, with provenance, in [fixtures/integrations/upstream/](fixtures/integrations/upstream/README.md) |
 | Cached-token handling in the OTel importer | Done | Confirmed against the specification and real instrumentation output; see [docs/integrations.md](docs/integrations.md#cached-tokens) |
 | Published binaries | Done | [v0.1.0](https://github.com/leeclarkuk/Ballast/releases/tag/v0.1.0): five platforms with SHA-256 checksums. Not published to crates.io (`publish = false`) |
-| Outside review of the documentation and policy defaults | In progress | |
+| Outside review of the documentation and policy defaults | Done | An independent review checked every command and claim against the binary and the code. Its findings (four silent-pass paths in the policy defaults, a CI example that let a change weaken its own gate, and smaller documentation errors) are fixed, each policy fix with a regression test |
 
 ## Phase 3: knowing more
 

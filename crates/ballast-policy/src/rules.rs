@@ -718,6 +718,26 @@ fn bool_count_rule(
     )
 }
 
+/// Gaps that limit only particular rules. They make those rules unknown
+/// instead of making the whole evidence incomplete.
+const RETRY_GAP: &str = "call.attempt";
+const SCOPED_GAPS: &[&str] = &[RETRY_GAP];
+
+/// Turns a passing retry rule into unknown when either trace could not
+/// observe retries: no retries recorded is not evidence of no retries.
+fn retries_unobserved(mut f: Finding, c: &Comparison) -> Finding {
+    let gap = c.evidence.baseline_missing.contains(RETRY_GAP)
+        || c.evidence.candidate_missing.contains(RETRY_GAP);
+    if gap && f.decision == Decision::Pass {
+        f.decision = Decision::Unknown;
+        f.severity = Severity::Medium;
+        f.title = "Retries not observed".into();
+        f.explanation = "At least one trace cannot identify retries (completeness.missing lists call.attempt; OpenTelemetry GenAI spans, for example, do not mark them), so the absence of retries is not evidence. Record retry attempts, or remove this rule for traces that cannot show them.".into();
+        f.evidence_quality = Basis::Unknown;
+    }
+    f
+}
+
 /// Evaluates every configured rule. Findings are returned worst first.
 pub fn evaluate(policy: &Policy, c: &Comparison) -> Result<Vec<Finding>> {
     let s = &policy.spec;
@@ -835,7 +855,7 @@ pub fn evaluate(policy: &Policy, c: &Comparison) -> Result<Vec<Finding>> {
     if let Some(max) = s.behaviour.maximum_retries {
         let r = info("BAL-BEH-003")?;
         let worst = cm.max_retries_in_run;
-        out.push(finish(
+        out.push(retries_unobserved(finish(
             r,
             Out {
                 decision: Some(if worst > max {
@@ -861,7 +881,7 @@ pub fn evaluate(policy: &Policy, c: &Comparison) -> Result<Vec<Finding>> {
                 )],
                 ..Out::default()
             },
-        ));
+        ), c));
     }
     if let Some(allowed) = s.behaviour.allow_duplicate_mutations {
         out.push(bool_count_rule(
@@ -892,17 +912,20 @@ pub fn evaluate(policy: &Policy, c: &Comparison) -> Result<Vec<Finding>> {
         out.push(f);
     }
     if let Some(allowed) = s.behaviour.allow_retries_after_success {
-        out.push(bool_count_rule(
-            &ctx,
-            info("BAL-BEH-006")?,
-            allowed,
-            bm.retries_after_success,
-            cm.retries_after_success,
-            (
-                "retries of calls that had already succeeded",
-                "Retries of successful operations",
-                "No retries of successful operations",
+        out.push(retries_unobserved(
+            bool_count_rule(
+                &ctx,
+                info("BAL-BEH-006")?,
+                allowed,
+                bm.retries_after_success,
+                cm.retries_after_success,
+                (
+                    "retries of calls that had already succeeded",
+                    "Retries of successful operations",
+                    "No retries of successful operations",
+                ),
             ),
+            c,
         ));
     }
 
@@ -933,6 +956,28 @@ pub fn evaluate(policy: &Policy, c: &Comparison) -> Result<Vec<Finding>> {
             "mutations",
         );
         f.baseline = Some(join_or_none(&bm.mutating_operations));
+        // Operations with an undeclared effect may change state, so a new
+        // one cannot pass as safe.
+        let unclassified: Vec<_> = changes(&ctx, "unclassifiedOperation")
+            .into_iter()
+            .filter(|(i, _, _)| !is_approved(i))
+            .collect();
+        if f.decision == Decision::Pass && !allowed && !unclassified.is_empty() {
+            let names: Vec<&str> = unclassified.iter().map(|(i, _, _)| *i).collect();
+            f.decision = Decision::Unknown;
+            f.severity = Severity::Medium;
+            f.title = "Operation with an undeclared effect".into();
+            f.candidate = Some(names.join(", "));
+            f.explanation = format!(
+                "The candidate ran operations the baseline did not whose effect is not declared (operation execute or unknown), so it cannot be shown that they change nothing: {}. Declare each tool's operation as read, write or delete, or list it in approvedMutations.",
+                names.join(", ")
+            );
+            f.evidence = unclassified
+                .iter()
+                .flat_map(|(_, _, e)| e.to_vec())
+                .collect();
+            f.evidence_quality = Basis::weakest(f.evidence.iter().map(|e| e.basis));
+        }
         if approved_n > 0 {
             f.explanation.push_str(&format!(
                 " New mutations matching approvedMutations: {approved_n}."
@@ -995,6 +1040,7 @@ pub fn evaluate(policy: &Policy, c: &Comparison) -> Result<Vec<Finding>> {
         let r = info("BAL-PRM-002")?;
         let mut items = changes(&ctx, "privilegedOperation");
         let both_analysed = bm.reach_analysed && cm.reach_analysed;
+        let one_sided = bm.reach_analysed != cm.reach_analysed;
         items.extend(
             changes(&ctx, "potentialPermission")
                 .into_iter()
@@ -1002,7 +1048,7 @@ pub fn evaluate(policy: &Policy, c: &Comparison) -> Result<Vec<Finding>> {
                     both_analysed && cm.privileged_potential_permissions.contains(*i)
                 }),
         );
-        out.push(added_rule(
+        let mut f = added_rule(
             &ctx,
             r,
             items,
@@ -1010,7 +1056,14 @@ pub fn evaluate(policy: &Policy, c: &Comparison) -> Result<Vec<Finding>> {
             "New privileged operation",
             "No new privileged operations",
             "privileged operations or grants",
-        ));
+        );
+        if one_sided && f.decision == Decision::Pass {
+            f.decision = Decision::Unknown;
+            f.severity = Severity::Medium;
+            f.title = "Privileged reach not comparable".into();
+            f.explanation = "Only one trace carries a reach analysis, so new privileged grants cannot be ruled out. Attach Plimsoll or Lift output to both traces.".into();
+        }
+        out.push(f);
     }
 
     // Data governance.
@@ -1433,13 +1486,17 @@ pub fn evaluate(policy: &Policy, c: &Comparison) -> Result<Vec<Finding>> {
     {
         let r = info("BAL-EVD-001")?;
         let ev = &c.evidence;
+        // Gaps that only some rules depend on are judged by those rules.
+        let general = |m: &&String| !SCOPED_GAPS.contains(&m.as_str());
         let gaps: Vec<String> = ev
             .baseline_missing
             .iter()
+            .filter(general)
             .map(|m| format!("baseline: {m}"))
             .chain(
                 ev.candidate_missing
                     .iter()
+                    .filter(general)
                     .map(|m| format!("candidate: {m}")),
             )
             .collect();

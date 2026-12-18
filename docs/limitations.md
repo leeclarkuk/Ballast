@@ -50,7 +50,8 @@ Ballast compares per-run averages. With few runs, a difference may be noise. Lat
 - **Cached tokens.** The importer reads `gen_ai.usage.input_tokens` as including cached tokens, as the v0.1.0 conventions require. Cache-write tokens are priced at the normal input rate, and instrumentation that omits cache reads (such as `opentelemetry-instrumentation-openai-v2` 2.4b0) leads to full-rate pricing of every input token. See [integrations.md](integrations.md#cached-tokens).
 - **The conventions are in Development status.** Attribute names may change, and the importer may need to change with them. It does not read `cache_write` or reasoning-token attributes, and it does not record the convention version it detected.
 - **Only exported spans.** Dropped or sampled-out spans are invisible. A trace built from sampled spans may under-count.
-- **A 100,000-span limit** applies to one import, with no command-line option to change it.
+- **A 100,000-span limit** applies to one import by default; raise it with `--max-spans`.
+- **Retries cannot be observed** in GenAI spans. Imported traces list `call.attempt` as missing, which makes the retry rules (BAL-BEH-003 and BAL-BEH-006) `unknown`. The gap does not count against `spec.evidence.incomplete`, so a gate on observed evidence without retry rules can pass.
 - **Content is not imported.** Prompts and responses are not read.
 
 ### Plimsoll, Bonded and Lift
@@ -84,7 +85,7 @@ Ballast compares per-run averages. With few runs, a difference may be noise. Lat
 
 - **Windows has not been tested locally.** The CI matrix includes Windows, but at the time of writing Ballast has not been run by hand on it. Treat Windows support as unproven until the matrix has run green.
 - **Minimum supported Rust version is 1.88**, checked in CI. Older compilers are unsupported.
-- **Build from source only.** There are no published binaries or crates yet (`publish = false`).
+- **Binaries, not crates.** Release binaries for five platforms are on the [releases page](https://github.com/leeclarkuk/Ballast/releases). The crates are not published to crates.io (`publish = false`).
 - **Terminal output** assumes UTF-8. Colour is never the only signal, and `NO_COLOR` is honoured.
 
 ## Stability
