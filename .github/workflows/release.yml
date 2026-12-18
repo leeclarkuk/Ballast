@@ -5,11 +5,17 @@
 # What it does:
 #   1. Checks that the tag matches the version in Cargo.toml.
 #   2. Builds `ballast` in release mode for five targets (below).
-#   3. Packs each binary with the licence into an archive and writes a
-#      SHA-256 checksum next to it. Every archive is kept as a workflow artifact.
+#   3. Packs each binary with the licence, README and changelog into an
+#      archive and writes a SHA-256 checksum next to it. Every archive is kept
+#      as a workflow artifact.
 #   4. Creates a DRAFT GitHub release with every archive and a combined
 #      SHA256SUMS file. Nothing is published until a maintainer reviews the
 #      draft and presses the button.
+#
+# Rebuilding an existing release: run this workflow by hand (Actions → Release
+# → Run workflow) with the tag, such as v0.1.0. It builds that tag's source
+# with this file's packaging and replaces the release's archives and
+# checksums. The tag itself is never moved.
 #
 # Targets:
 #   x86_64-unknown-linux-musl   statically linked, runs on any Linux
@@ -25,6 +31,12 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "An existing tag to rebuild, such as v0.1.0"
+        required: true
+        type: string
 
 # Least privilege by default. Only the final job is granted `contents: write`.
 permissions:
@@ -32,6 +44,8 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  # The tag being released: the pushed tag, or the one given by hand.
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   verify-tag:
@@ -39,9 +53,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
       - name: Compare versions
-        env:
-          TAG: ${{ github.ref_name }}
         run: |
           set -eu
           cargo_version=$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' Cargo.toml | head -n 1)
@@ -66,6 +80,8 @@ jobs:
           - { target: x86_64-pc-windows-msvc,     os: windows-latest }
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -81,7 +97,6 @@ jobs:
       - name: Package and checksum
         shell: bash
         env:
-          TAG: ${{ github.ref_name }}
           TARGET: ${{ matrix.target }}
         run: |
           set -eu
@@ -92,7 +107,7 @@ jobs:
             *)         exe=ballast ;;
           esac
           cp "target/$TARGET/release/$exe" "dist/$name/"
-          cp LICENSE "dist/$name/"
+          cp LICENSE README.md CHANGELOG.md "dist/$name/"
           cd dist
           if [ "$exe" = ballast.exe ]; then
             7z a -tzip "$name.zip" "$name" >/dev/null
@@ -126,7 +141,7 @@ jobs:
           if-no-files-found: error
 
   draft-release:
-    name: Draft the GitHub release
+    name: Draft or update the GitHub release
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -143,13 +158,16 @@ jobs:
           set -eu
           cat ./*.sha256 | sort -k2 > SHA256SUMS
           cat SHA256SUMS
-      - name: Create the draft release
+      - name: Create the draft release, or replace an existing release's archives
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
         run: |
           set -eu
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --repo "$REPO" --clobber
+            exit 0
+          fi
           gh release create "$TAG" dist/* \
             --repo "$REPO" \
             --draft \
