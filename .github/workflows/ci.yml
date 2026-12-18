@@ -204,3 +204,65 @@ jobs:
           test -s ballast.sarif
           test -s ballast-fixed.html
           echo "The action passed the fixed candidate and blocked the regression."
+
+  # A full session on Windows, as a user would type it in PowerShell: the
+  # README workflow end to end, in a directory whose path has spaces, with
+  # every exit status and output file checked.
+  windows-session:
+    name: End-to-end session on Windows (PowerShell)
+    if: github.event_name != 'schedule'
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Build
+        run: cargo build --release --locked -p ballast-cli
+      - name: Run the README workflow
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ballast = Join-Path $env:GITHUB_WORKSPACE 'target\release\ballast.exe'
+          $examples = Join-Path $env:GITHUB_WORKSPACE 'examples\incident-investigation'
+          $work = Join-Path $env:RUNNER_TEMP 'Ballast session'
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+          Set-Location $work
+
+          function Expect([int]$code, [string]$what) {
+            if ($LASTEXITCODE -ne $code) { throw "$what exited $LASTEXITCODE, expected $code" }
+            Write-Host "ok   $what (exit $code)"
+          }
+          function ExpectFile([string]$path) {
+            if (-not (Test-Path -LiteralPath $path) -or (Get-Item -LiteralPath $path).Length -eq 0) { throw "missing $path" }
+          }
+
+          & $ballast version; Expect 0 'version'
+          & $ballast demo --no-color | Out-File demo.txt; Expect 0 'demo'
+          if (-not (Select-String -Path demo.txt -Pattern 'DEPLOYMENT BLOCKED' -Quiet)) { throw 'demo did not block the candidate' }
+          if (-not (Select-String -Path demo.txt -Pattern 'Cost increased by 1800%' -Quiet)) { throw 'demo numbers changed' }
+
+          & $ballast record --scenario "$examples\baseline.yaml" --output 'baseline.json'; Expect 0 'record baseline'
+          & $ballast record --scenario "$examples\candidate.yaml" --output 'candidate.jsonl'; Expect 0 'record candidate as JSON Lines'
+          & $ballast record --scenario "$examples\candidate-fixed.yaml" --output 'fixed.json'; Expect 0 'record fixed candidate'
+          & $ballast validate baseline.json candidate.jsonl fixed.json "$examples\ballast.yaml"; Expect 0 'validate'
+
+          & $ballast compare baseline.json candidate.jsonl --no-color | Out-Null; Expect 0 'compare'
+          & $ballast check --baseline baseline.json --candidate candidate.jsonl --policy "$examples\ballast.yaml" --no-color --format json --output results.json --report "html=report.html" --report "sarif=results.sarif" --report "junit=junit.xml" --report "markdown=report.md"; Expect 1 'check the regressed candidate'
+          & $ballast check --baseline baseline.json --candidate fixed.json --policy "$examples\ballast.yaml" --no-color -q | Out-Null; Expect 0 'check the fixed candidate'
+          foreach ($f in 'results.json', 'report.html', 'results.sarif', 'junit.xml', 'report.md') { ExpectFile $f }
+
+          & $ballast report --input results.json --format html --output 'from results.html'; Expect 0 'report'
+          ExpectFile 'from results.html'
+          & $ballast explain results.json --no-color | Out-Null; Expect 0 'explain'
+          & $ballast replay --trace baseline.json --output replayed.json --expect-identical; Expect 0 'replay'
+
+          & $ballast check --baseline baseline.json --candidate fixed.json --policy 'no such policy.yaml' 2>$null; Expect 2 'check with a missing policy'
+          & $ballast init --dir 'new project'; Expect 0 'init'
+          ExpectFile 'new project\ballast.yaml'
+          & $ballast schema --dir schemas; Expect 0 'schema'
+          if ((Get-ChildItem schemas -Filter '*.schema.json').Count -ne 6) { throw 'expected six schemas' }
+          Write-Host 'The README workflow behaves as documented on Windows.'
