@@ -4,41 +4,15 @@ All notable changes to Ballast are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-18
+
+The first release. Binaries for Linux, macOS and Windows, with SHA-256 checksums, are attached to the GitHub release. It is not published to crates.io; you can also build it from source.
+
 ### Added
 
 - Project documentation: README, quickstart, and guides to the trace format, policies, pricing, replay and simulation, reports, integrations, limitations and roadmap.
 - Architecture overview, nine architecture decision records and a template.
 - Contributing guide, security policy, code of conduct and progress log.
-
-### Fixed
-
-Found by an independent review and by the test suite; each has a regression test.
-
-- Token counters saturate instead of wrapping, and a trace recording more than 10^12 tokens in one call is rejected as corrupt.
-- The data-region rule checks every region a destination was called in, not only the first.
-- Comparing a very small baseline with a very large candidate no longer panics: overflowing differences are reported as not representable.
-- A missing reach or data-boundary analysis on either trace makes `BAL-PRM-001` and `BAL-DAT-005` unknown, instead of reading as "reach unchanged or reduced".
-- Negative effect quantities and negative measured costs are rejected.
-- Missing token usage in imported telemetry makes the cost unknown instead of a too-low known total.
-- Calls without recorded arguments are never counted as duplicates.
-- Imported telemetry records retries as unobserved (`call.attempt` in `completeness.missing`).
-- Markdown output escapes trace text, so it cannot inject headings, links or @-mentions into pull-request comments; terminal output replaces control characters, so trace text cannot drive the terminal.
-- The HTML report's Content Security Policy allows only its one inline script, by digest.
-- Policies compare percentage changes at full precision; reports round only for display.
-- Scenarios whose worst-case event count exceeds `--max-events-per-run` or the new `--max-total-events` are refused before simulation; JSON Lines streams enforce the total while reading.
-- Error hints name real options (`--max-spans` was added); `ballast record` rejects `--otel`-only options with `--scenario`; `ballast demo --html` may point inside `--output-dir`.
-
-### Known issues
-
-- Windows support is untested outside the CI matrix.
-- The cached-token assumption in the OpenTelemetry importer has not been confirmed against real instrumentation.
-
-## [0.1.0]
-
-The first version. It has not been released as a binary or a published crate; build it from source.
-
-### Added
-
 - **Command line.** Eleven commands: `init`, `validate`, `record`, `replay`, `compare`, `check`, `explain`, `report`, `demo`, `schema` and `version`. Global options for quiet and verbose output, colour, input limits and `--offline`.
 - **Exit statuses.** 0 passed, 1 policy violation, 2 invalid configuration, 3 execution failure, 4 insufficient evidence.
 - **Execution trace.** A versioned (`ballast.dev/v1alpha1`) trace format, as one JSON document or JSON Lines, with bounded readers and validation.
@@ -59,3 +33,11 @@ The first version. It has not been released as a binary or a published crate; bu
 ### Limitations
 
 See [docs/limitations.md](docs/limitations.md). In brief: simulation is scripted and is not a model, prices are synthetic unless you supply your own, potential permissions and data flows are upper bounds, and OpenTelemetry GenAI conventions are in Development status.
+
+### Known issues
+
+- Windows support is untested outside the CI matrix.
+- The cached-token assumption in the OpenTelemetry importer has not been confirmed against real instrumentation.
+
+[Unreleased]: https://github.com/leeclarkuk/Ballast/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/leeclarkuk/Ballast/releases/tag/v0.1.0
