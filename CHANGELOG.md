@@ -4,6 +4,15 @@ All notable changes to Ballast are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- Adapter tests against real upstream output: Plimsoll, Bonded and Lift run on their own demonstrations, and spans from the real OpenTelemetry OpenAI instrumentation (`fixtures/integrations/upstream/`).
+
+### Changed
+
+- Plimsoll grants name the hop that grants them as `reached via …`; the reached resource is in the grant's summary.
+- The OpenTelemetry importer reads cache-write tokens (also under the pre-v0.1.0 name), notes that they are priced at the input rate, and treats usage as unknown when cache reads exceed input tokens.
+
 ## [0.1.0] - 2026-12-18
 
 The first release. Binaries for Linux, macOS and Windows, with SHA-256 checksums, are attached to the GitHub release. It is not published to crates.io; you can also build it from source.

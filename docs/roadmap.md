@@ -32,8 +32,8 @@ Everything below exists and is covered by tests (480 passing at the time of writ
 | Benchmarks | Done. Sources in `benchmarks/`; measured results and methodology in [benchmarks/RESULTS.md](../benchmarks/RESULTS.md) |
 | Formatting clean | **Not done.** `cargo fmt --check` reports differences in several files, including `ballast-core/src/error.rs` and `ballast-diff/src/lib.rs`, and the CI lint job would fail |
 | Verification on Windows | **Not done.** The CI matrix covers Windows, but it has not been run by hand |
-| Verification against real upstream output | **Not done.** The adapters are tested with small synthetic fixtures. They have not been run against the output of released Plimsoll, Bonded and Lift versions, or against spans from real instrumentation |
-| Confirming the cached-token assumption in the OTel importer | **Not done.** See [integrations.md](integrations.md#the-cached-token-assumption) |
+| Verification against real upstream output | Done. Tests run on real Plimsoll, Bonded and Lift output and on spans from the real OpenTelemetry OpenAI instrumentation ([fixtures](../fixtures/integrations/upstream/README.md)) |
+| Confirming the cached-token handling in the OTel importer | Done. Confirmed against the specification and real instrumentation output; see [integrations.md](integrations.md#cached-tokens) |
 | A command-line option for the JSON Lines record limit and the OTel span limit | **Not done.** Error hints mention an option that does not exist |
 | Published binaries and crates | **Not done.** The workspace is `publish = false`, and a release workflow exists but has not run |
 | Outside review of the policy defaults | **Not done** |

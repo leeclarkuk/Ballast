@@ -1,0 +1,52 @@
+{
+  "agents": [
+    {
+      "agent": "Agent/payments/triage",
+      "intent": "reads pods in payments, restarts deployments, never touches secrets",
+      "withinIntent": false,
+      "identities": [
+        "ServiceAccount/mcp-tools/ops-tools"
+      ],
+      "violations": [
+        {
+          "kind": "Denied",
+          "target": "kubernetes",
+          "summary": "cluster-admin (every verb on every resource, cluster-wide)",
+          "path": "Agent/payments/triage → McpServer/mcp-tools/kubectl → ServiceAccount/mcp-tools/ops-tools → ⇒[create-workload in ops] ServiceAccount/ops/backup-runner → ClusterRoleBinding/backup-runner-admin → ClusterRole/cluster-admin",
+          "escalated": true
+        },
+        {
+          "kind": "Excess",
+          "target": "aws",
+          "summary": "IAM write through Crossplane (create roles.iam.aws.upbound.io): can grant itself anything the provider's credentials can",
+          "path": "Agent/payments/triage → McpServer/mcp-tools/kubectl → ServiceAccount/mcp-tools/ops-tools → ⇒[create-workload in ops] ServiceAccount/ops/backup-runner → ClusterRoleBinding/backup-runner-admin → ClusterRole/cluster-admin",
+          "escalated": true
+        },
+        {
+          "kind": "Excess",
+          "target": "aws",
+          "summary": "s3:* on arn:aws:s3:::acme-cluster-backups,arn:aws:s3:::acme-cluster-backups/*",
+          "path": "Agent/payments/triage → McpServer/mcp-tools/kubectl → ServiceAccount/mcp-tools/ops-tools → ⇒[create-workload in ops] ServiceAccount/ops/backup-runner ⇒[irsa] IAMRole/cluster-backups → RolePolicyAttachment/cluster-backups-rw → IAMPolicy/cluster-backups-rw",
+          "escalated": true
+        },
+        {
+          "kind": "Excess",
+          "target": "kubernetes",
+          "summary": "create pods cluster-wide",
+          "path": "Agent/payments/triage → McpServer/mcp-tools/kubectl → ServiceAccount/mcp-tools/ops-tools → ClusterRoleBinding/ops-tools-debug → ClusterRole/kubectl-debug"
+        }
+      ]
+    },
+    {
+      "agent": "Agent/payments/triage-safe",
+      "intent": "reads pods in payments, restarts deployments, never touches secrets",
+      "withinIntent": true,
+      "identities": [
+        "ServiceAccount/mcp-tools/k8s-readonly"
+      ]
+    }
+  ],
+  "warnings": [
+    "assumed Kubernetes' built-in definitions of ClusterRole cluster-admin, which the input binds but does not define"
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "boundaries": [
+    {
+      "boundary": "DataBoundary/rag-leaky/uk-only",
+      "description": "prompts, embeddings and documents stay in the UK",
+      "regions": "GB",
+      "inside": false,
+      "workloads": 4,
+      "findings": [
+        {
+          "kind": "Egress",
+          "data": [
+            "prompt",
+            "embedding",
+            "document",
+            "telemetry"
+          ],
+          "to": "Bucket/leaky-vectors-dr",
+          "where": "aws/us-east-1 (US)",
+          "summary": "all data reach Bucket/leaky-vectors-dr in aws/us-east-1 (US)",
+          "path": [
+            "StatefulSet/rag-leaky/qdrant",
+            "[ConfigMap qdrant/production.yaml] Bucket/leaky-vectors-backup",
+            "[replication BucketReplicationConfiguration/leaky-vectors-dr] Bucket/leaky-vectors-dr"
+          ]
+        },
+        {
+          "kind": "Egress",
+          "data": [
+            "prompt",
+            "embedding",
+            "document",
+            "telemetry"
+          ],
+          "to": "Cluster/msk-dublin",
+          "where": "aws/eu-west-1 (IE)",
+          "summary": "all data reach Cluster/msk-dublin in aws/eu-west-1 (IE)",
+          "path": [
+            "Deployment/rag-leaky/ingest",
+            "[env KAFKA_BOOTSTRAP_SERVERS] Kafka/rag-leaky/rag",
+            "[KafkaMirrorMaker2/rag-leaky/dr: documents] Cluster/msk-dublin"
+          ]
+        },
+        {
+          "kind": "Egress",
+          "data": [
+            "prompt",
+            "document",
+            "telemetry"
+          ],
+          "to": "api.honeycomb.io",
+          "where": "US",
+          "summary": "prompts, documents, telemetry reach api.honeycomb.io in US",
+          "path": [
+            "Deployment/rag-leaky/chat",
+            "[env OTEL_EXPORTER_OTLP_ENDPOINT] OpenTelemetryCollector/rag-leaky/otel",
+            "[traces exporter otlphttp/apm] api.honeycomb.io"
+          ]
+        }
+      ]
+    },
+    {
+      "boundary": "DataBoundary/rag-london/uk-only",
+      "description": "prompts, embeddings and documents stay in the UK",
+      "regions": "GB",
+      "inside": true,
+      "workloads": 4
+    }
+  ]
+}

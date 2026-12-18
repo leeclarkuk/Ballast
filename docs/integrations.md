@@ -154,11 +154,21 @@ The status codes accepted are 0, 1, 2 and the `STATUS_CODE_*` names. A model spa
 
 Not read: `gen_ai.usage.cache_write.input_tokens` and its pre-release spelling `cache_creation`, reasoning-token and per-modality counts, `gen_ai.conversation.id`, `server.port`, `error.type`, and the opt-in content attributes. The importer does not record which convention version it detected. Only the one status code distinguishes an error: a timeout or a denial cannot be told from an error.
 
-### The cached-token assumption
+### Cached tokens
 
-The v0.1.0 conventions say `gen_ai.usage.input_tokens` "SHOULD include cached tokens". Ballast's own `inputTokens` field means input tokens billed at the full rate, excluding cached ones, because cached tokens have their own price. The importer therefore **assumes** `gen_ai.usage.input_tokens` includes cached tokens and records `input_tokens − cache_read.input_tokens`, never below zero. Cached tokens are counted only when `gen_ai.usage.cache_read.input_tokens` is present.
+Ballast's own `inputTokens` field means input tokens billed at the full rate, excluding cached ones, because cached tokens have their own price. The importer records `input_tokens − cache_read.input_tokens`.
 
-**This assumption needs confirming for the instrumentation you use.** The conventions say SHOULD, not MUST, and Ballast has not verified how any particular instrumentation library or provider reports the figure. If your instrumentation reports `input_tokens` *excluding* cached tokens, the importer will under-count full-rate input tokens by the cached amount, and the cost will be understated. The assumption is stated on every imported trace in its `sources[].limitations`. Check a sample trace against your provider's usage report before relying on imported costs.
+This follows the conventions, confirmed against the specification at semantic-conventions-genai v0.1.0 (`model/gen-ai/registry.yaml`):
+
+- `gen_ai.usage.input_tokens` "SHOULD include cached tokens and input tokens of all modalities".
+- `gen_ai.usage.cache_read.input_tokens` and `gen_ai.usage.cache_write.input_tokens` each "SHOULD be included in `gen_ai.usage.input_tokens`".
+- For Anthropic, whose API reports cached tokens separately, instrumentations "MUST" add them to compute `gen_ai.usage.input_tokens` (`docs/anthropic/README.md`).
+
+Three consequences are recorded on the trace rather than hidden:
+
+- **Cache writes** stay in `inputTokens` and are priced at the normal input rate. A provider that charges a premium for cache writes is under-estimated; the trace notes when cache writes occurred. The pre-v0.1.0 name `gen_ai.usage.cache_creation.input_tokens` is also read.
+- **Inconsistent counts.** If cache reads exceed `input_tokens`, the instrumentation evidently reported input without the cache, against the conventions. The importer cannot recover the true figure, so it lists `modelCall.usage` as missing and the cost becomes unknown.
+- **Instrumentation that omits cache reads.** `opentelemetry-instrumentation-openai-v2` 2.4b0 sets no `cache_read` attribute even when the provider reports cached tokens (see [the real-output fixture](../fixtures/integrations/upstream/README.md)). Every input token is then priced at the full rate, an over-estimate rather than an under-estimate.
 
 ### Ballast extension attributes
 
@@ -201,4 +211,4 @@ Ballast has no integration with Stevedore (which converts a Docker Compose file 
 
 ## Fixtures and testing
 
-Small, synthetic fixtures for every adapter are in [`fixtures/integrations/`](../fixtures/integrations/). They exist to test the adapters; they are not a record of output from a particular release of the upstream tools. Ballast has not been verified against the output of every released version of Plimsoll, Bonded or Lift. If an upstream format changes, a required field going missing is an error, and an unknown `kind` or severity is an error with a message saying to update Ballast.
+Two kinds of fixture test the adapters. [`fixtures/integrations/upstream/`](../fixtures/integrations/upstream/README.md) holds unedited real output: Plimsoll, Bonded and Lift run on their own demonstrations at recorded commits, and spans from the real OpenTelemetry OpenAI instrumentation. Small synthetic fixtures in [`fixtures/integrations/`](../fixtures/integrations/) cover edge cases those demonstrations do not. Ballast has not been verified against the output of every released version of Plimsoll, Bonded or Lift. If an upstream format changes, a required field going missing is an error, and an unknown `kind` or severity is an error with a message saying to update Ballast.

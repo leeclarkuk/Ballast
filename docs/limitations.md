@@ -47,7 +47,7 @@ Ballast compares per-run averages. With few runs, a difference may be noise. Lat
 - **No retries.** GenAI spans do not identify retries, so every imported call is `attempt: 1`. Retry rules cannot see retries in imported traces.
 - **Limited failure detail.** Only the span's error status is read. Timeouts and denials look like errors.
 - **Tool privilege, resource, operation, destination region and task completion are not in standard GenAI spans.** They come from optional `ballast.*` attributes or `--region-map`, or they stay unknown. A default policy returns `unknown` (exit status 4) for an import that lacks them. This is deliberate.
-- **Cached-token assumption.** The importer assumes `gen_ai.usage.input_tokens` includes cached tokens, as the v0.1.0 conventions say it should. This has not been verified against any particular instrumentation. See [integrations.md](integrations.md#the-cached-token-assumption).
+- **Cached tokens.** The importer reads `gen_ai.usage.input_tokens` as including cached tokens, as the v0.1.0 conventions require. Cache-write tokens are priced at the normal input rate, and instrumentation that omits cache reads (such as `opentelemetry-instrumentation-openai-v2` 2.4b0) leads to full-rate pricing of every input token. See [integrations.md](integrations.md#cached-tokens).
 - **The conventions are in Development status.** Attribute names may change, and the importer may need to change with them. It does not read `cache_write` or reasoning-token attributes, and it does not record the convention version it detected.
 - **Only exported spans.** Dropped or sampled-out spans are invisible. A trace built from sampled spans may under-count.
 - **A 100,000-span limit** applies to one import, with no command-line option to change it.
@@ -59,7 +59,7 @@ Ballast compares per-run averages. With few runs, a difference may be noise. Lat
 - **Bonded and Lift results are upper bounds.** They describe what could happen according to manifests or RBAC, and may include paths that are never used. Bonded reads manifests only and cannot see what they do not state. Lift covers Kubernetes RBAC only.
 - **Lift cannot attach a clean subject.** Lift reports nothing for a subject with no findings, so Ballast cannot tell that from a typing mistake and refuses it.
 - **Potential is not performed.** Policies that fail on expanded reach or new potential flows say the candidate *could* do more. They do not say it did.
-- **Formats are read tolerantly but not exhaustively tested.** Ballast has small synthetic fixtures for each adapter. It has not been verified against every released version of the upstream tools. A new upstream finding kind or severity is an error until Ballast is updated.
+- **Formats are read tolerantly but not exhaustively tested.** Each adapter is tested against real output from one upstream commit (see [the real-output fixtures](../fixtures/integrations/upstream/README.md)) and against small synthetic fixtures for edge cases. It has not been verified against every released version of the upstream tools. A new upstream finding kind or severity is an error until Ballast is updated.
 - **Gantry has no integration.** It publishes no interface to read.
 
 ## Evidence and policy

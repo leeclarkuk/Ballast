@@ -17,7 +17,7 @@
 //! | `kind` `Unresolved` | an entry in [`PlimsollImport::unresolved`] |
 //! | `target` | `target` (`kubernetes`, `aws`) |
 //! | `summary` | `action`, verbatim |
-//! | last ` → ` segment of `path` | `resource` (`unspecified` when `path` is empty) |
+//! | last ` → ` segment of `path` | `resource`, as `reached via <segment>`: the hop that grants it, not the thing reached, which `summary` names (`reached via an unspecified path` when `path` is empty) |
 //! | `Denied`, `escalated`, or a summary naming cluster-admin, AWS admin or IAM write | `privileged` |
 //! | `path` | `path`, verbatim |
 //!
@@ -173,7 +173,10 @@ fn grant(v: &Violation) -> PermissionGrant {
         .next()
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .unwrap_or("unspecified");
+        .map_or_else(
+            || "reached via an unspecified path".to_string(),
+            |hop| format!("reached via {hop}"),
+        );
     let lower = v.summary.to_lowercase();
     let privileged = v.kind == "Denied"
         || v.escalated
@@ -183,7 +186,7 @@ fn grant(v: &Violation) -> PermissionGrant {
     PermissionGrant {
         target: v.target.clone(),
         action: v.summary.clone(),
-        resource: resource.to_string(),
+        resource,
         privileged,
         basis: Basis::Potential,
         source: Some("plimsoll".into()),

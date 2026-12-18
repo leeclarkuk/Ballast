@@ -39,10 +39,26 @@
 //! | `gen_ai.agent.name`, `gen_ai.agent.version` | agent identity, unless overridden by the options |
 //! | span `status.code` 2 or `STATUS_CODE_ERROR` | `CallStatus::Error` |
 //!
-//! `gen_ai.usage.input_tokens` is taken to include cached tokens, as the
-//! conventions describe, while Ballast's `inputTokens` excludes them. The
-//! importer therefore records `input_tokens - cache_read.input_tokens`
-//! (never below zero). `gen_ai.conversation.id` is not used.
+//! The conventions define `gen_ai.usage.input_tokens` as including cached
+//! tokens: cache reads (`gen_ai.usage.cache_read.input_tokens`) and cache
+//! writes (`gen_ai.usage.cache_write.input_tokens`) "SHOULD be included" in
+//! it, and for Anthropic, whose API reports them separately, instrumentations
+//! "MUST" add them (semantic-conventions-genai, `model/gen-ai/registry.yaml`
+//! and `docs/anthropic/README.md`). Ballast's `inputTokens` excludes cache
+//! reads, so the importer records `input_tokens - cache_read.input_tokens`.
+//!
+//! Two consequences are recorded rather than hidden:
+//!
+//! * Cache-write tokens stay in `inputTokens` and are priced at the normal
+//!   input rate. Providers that charge a premium for cache writes are
+//!   therefore under-estimated; the trace notes when cache writes occurred
+//!   (also read from the pre-v0.1.0 name `gen_ai.usage.cache_creation.input_tokens`).
+//! * If cache reads exceed `input_tokens`, the instrumentation evidently
+//!   reported input tokens without the cache, against the conventions. The
+//!   importer cannot tell the true figure, so it records `modelCall.usage` as
+//!   missing, which makes the cost unknown.
+//!
+//! `gen_ai.conversation.id` is not used.
 //!
 //! # Ballast extension attributes
 //!
@@ -553,6 +569,23 @@ fn build_run(
                 let cached = span
                     .u64("gen_ai.usage.cache_read.input_tokens")
                     .unwrap_or(0);
+                let cache_write = span
+                    .u64("gen_ai.usage.cache_write.input_tokens")
+                    .or_else(|| span.u64("gen_ai.usage.cache_creation.input_tokens"))
+                    .unwrap_or(0);
+                if cache_write > 0 {
+                    note_once(
+                        &mut gaps.notes,
+                        "Some model calls wrote to a provider cache. Cache-write tokens are included in input tokens and priced at the normal input rate, so a provider that charges a premium for cache writes is under-estimated.",
+                    );
+                }
+                if input.is_some_and(|i| cached > i) {
+                    gaps.missing.insert("modelCall.usage".into());
+                    note_once(
+                        &mut gaps.notes,
+                        "Some model calls report more cache-read tokens than input tokens, so their input tokens evidently exclude the cache, against the conventions; their token usage is treated as unknown.",
+                    );
+                }
                 let provider = provider.unwrap_or_else(|| "unknown".into());
                 let model = model.unwrap_or_else(|| "unknown".into());
                 models.push((provider.clone(), model.clone()));
@@ -889,7 +922,7 @@ pub fn import(json: &str, options: &OtelOptions) -> Result<Trace> {
                     "GenAI spans do not identify retries, so every call is recorded as attempt 1.".into(),
                     "Tool operation, privilege and resource, destination regions and task completion are known only from the optional ballast.* attributes or the region map; otherwise they are unknown and listed in completeness.missing."
                         .into(),
-                    "gen_ai.usage.input_tokens is treated as including cached tokens; cached tokens are counted only when gen_ai.usage.cache_read.input_tokens is present."
+                    "gen_ai.usage.input_tokens is read as including cached tokens, as the conventions require; tokens billed at the full input rate are input_tokens less cache_read.input_tokens. Cache-write tokens are priced at the normal input rate."
                         .into(),
                 ],
             }],
@@ -912,4 +945,11 @@ pub fn import(json: &str, options: &OtelOptions) -> Result<Trace> {
     trace.metadata.trace_id = sha256_json(&value);
     trace.validate(CONTEXT)?;
     Ok(trace)
+}
+
+/// Adds a note unless it is already present.
+fn note_once(notes: &mut Vec<String>, note: &str) {
+    if !notes.iter().any(|n| n == note) {
+        notes.push(note.to_string());
+    }
 }

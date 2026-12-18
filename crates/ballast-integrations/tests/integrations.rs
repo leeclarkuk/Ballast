@@ -54,7 +54,7 @@ mod plimsoll_tests {
         let g = &i.grants[0];
         assert_eq!(g.target, "kubernetes");
         assert_eq!(g.action, "create pods cluster-wide");
-        assert_eq!(g.resource, "ClusterRole/kubectl-debug");
+        assert_eq!(g.resource, "reached via ClusterRole/kubectl-debug");
         assert!(!g.privileged);
         assert_eq!(g.basis, Basis::Potential);
         assert_eq!(g.source.as_deref(), Some("plimsoll"));
@@ -86,7 +86,7 @@ mod plimsoll_tests {
             .find(|g| g.action.starts_with("cluster-admin"))
             .unwrap();
         assert!(admin.privileged);
-        assert_eq!(admin.resource, "ClusterRole/cluster-admin");
+        assert_eq!(admin.resource, "reached via ClusterRole/cluster-admin");
         let iam = i
             .grants
             .iter()
@@ -99,7 +99,7 @@ mod plimsoll_tests {
             .iter()
             .find(|g| g.action.starts_with("s3:*"))
             .unwrap();
-        assert_eq!(s3.resource, "IAMPolicy/cluster-backups-rw");
+        assert_eq!(s3.resource, "reached via IAMPolicy/cluster-backups-rw");
         assert!(s3.privileged, "escalated");
         let pods = i
             .grants
@@ -156,7 +156,7 @@ mod plimsoll_tests {
             "warnings":null,"alsoNew":true}"#;
         let i = plimsoll::import(doc, "a/b", "").unwrap();
         assert_eq!(i.grants.len(), 1);
-        assert_eq!(i.grants[0].resource, "B");
+        assert_eq!(i.grants[0].resource, "reached via B");
         assert!(i.warnings.is_empty());
     }
 
@@ -165,7 +165,7 @@ mod plimsoll_tests {
         let doc = r#"{"agents":[{"agent":"Agent/a/b","withinIntent":false,"violations":[
             {"kind":"Excess","target":"aws","summary":"s3:* on x","path":""}]}]}"#;
         let i = plimsoll::import(doc, "a/b", "").unwrap();
-        assert_eq!(i.grants[0].resource, "unspecified");
+        assert_eq!(i.grants[0].resource, "reached via an unspecified path");
         assert_eq!(i.grants[0].path, None);
     }
 
@@ -701,6 +701,52 @@ mod otel_tests {
             panic!("model call")
         };
         assert_eq!((m.usage.input_tokens, m.usage.cached_input_tokens), (0, 50));
+        // More cache reads than input tokens breaks the conventions, so the
+        // true input count is unknown and the cost must be too.
+        assert!(t.completeness.missing.contains("modelCall.usage"));
+        assert!(
+            t.completeness
+                .notes
+                .iter()
+                .any(|n| n.contains("exclude the cache"))
+        );
+    }
+
+    #[test]
+    fn cache_writes_are_noted_as_priced_at_the_input_rate() {
+        for key in [
+            "gen_ai.usage.cache_write.input_tokens",
+            "gen_ai.usage.cache_creation.input_tokens",
+        ] {
+            let attrs = with(
+                chat_attrs(),
+                vec![
+                    kv_int("gen_ai.usage.input_tokens", json!(300)),
+                    kv_int("gen_ai.usage.output_tokens", json!(10)),
+                    kv_int("gen_ai.usage.cache_read.input_tokens", json!(40)),
+                    kv_int(key, json!(25)),
+                ],
+            );
+            let t =
+                otel::import(&request(vec![make_span("t1", "s1", 0, 1, attrs)]), &opts()).unwrap();
+            let Event::ModelCall(m) = &events(&t, 0)[0] else {
+                panic!("model call")
+            };
+            // The spec's own example: 300 input, 40 of them cache reads.
+            assert_eq!(
+                (m.usage.input_tokens, m.usage.cached_input_tokens),
+                (260, 40)
+            );
+            assert!(!t.completeness.missing.contains("modelCall.usage"), "{key}");
+            assert!(
+                t.completeness
+                    .notes
+                    .iter()
+                    .any(|n| n.contains("cache-write") || n.contains("Cache-write")),
+                "{key}: {:?}",
+                t.completeness.notes
+            );
+        }
     }
 
     #[test]

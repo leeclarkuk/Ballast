@@ -1,0 +1,64 @@
+{
+  "cluster": "/private/tmp/claude-501/s/026538497098/scratchpad/eco/Lift/testdata/e2e/rbac.yaml",
+  "summary": {
+    "total": 2,
+    "bySeverity": {
+      "critical": 2
+    },
+    "suppressed": 0
+  },
+  "findings": [
+    {
+      "ruleID": "LIFT-001",
+      "title": "Subject is effectively a cluster admin",
+      "severity": "critical",
+      "category": "privilege",
+      "description": "The subject can perform any action on any resource in every namespace, either directly or by escalating through other identities.",
+      "remediation": "Bind narrower roles. If the access comes from an escalation path, remove the permission that enables the first step shown in the path.",
+      "target": "User/lift-e2e-dev",
+      "escalated": true,
+      "paths": [
+        "⇒[impersonate in lift-e2e] ServiceAccount/lift-e2e/deployer → ClusterRoleBinding/lift-e2e-deployer-admin → ClusterRole/cluster-admin"
+      ],
+      "locations": [
+        {
+          "object": "RoleBinding/lift-e2e/dev-edit",
+          "file": "/private/tmp/claude-501/s/026538497098/scratchpad/eco/Lift/testdata/e2e/rbac.yaml",
+          "line": 20
+        },
+        {
+          "object": "ClusterRoleBinding/lift-e2e-deployer-admin",
+          "file": "/private/tmp/claude-501/s/026538497098/scratchpad/eco/Lift/testdata/e2e/rbac.yaml",
+          "line": 12
+        }
+      ],
+      "fingerprint": "b1bf772db980abfe"
+    },
+    {
+      "ruleID": "LIFT-019",
+      "title": "Workload runs as a cluster admin",
+      "severity": "critical",
+      "category": "workloads",
+      "description": "Pods run as a service account that is effectively cluster admin. Anyone who compromises one of these pods controls the cluster.",
+      "remediation": "Give the workload a dedicated service account with only the access it needs.",
+      "target": "ServiceAccount/lift-e2e/deployer",
+      "paths": [
+        "ClusterRoleBinding/lift-e2e-deployer-admin → ClusterRole/cluster-admin"
+      ],
+      "workloads": [
+        "Deployment/lift-e2e/api"
+      ],
+      "locations": [
+        {
+          "object": "ClusterRoleBinding/lift-e2e-deployer-admin",
+          "file": "/private/tmp/claude-501/s/026538497098/scratchpad/eco/Lift/testdata/e2e/rbac.yaml",
+          "line": 12
+        }
+      ],
+      "fingerprint": "43cbd7824b566581"
+    }
+  ],
+  "warnings": [
+    "assumed Kubernetes' built-in definitions of ClusterRole cluster-admin, edit, which the input binds but does not define"
+  ]
+}
