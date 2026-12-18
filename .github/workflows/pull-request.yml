@@ -54,7 +54,7 @@ jobs:
           ballast record --scenario examples/incident-investigation/baseline.yaml \
             --output "$RUNNER_TEMP/traces/baseline.json" \
             --label "commit=$GITHUB_SHA"
-          ballast record --scenario examples/incident-investigation/candidate-fixed.yaml \
+          ballast record --scenario examples/incident-investigation/candidate.yaml \
             --output "$RUNNER_TEMP/traces/candidate.json" \
             --label "commit=$GITHUB_SHA"
 
